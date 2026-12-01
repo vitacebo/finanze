@@ -26,7 +26,7 @@ $$('[data-vista]').forEach(btn => btn.addEventListener('click', () => { chiudiMe
 
 function vaiA(vista) {
   vistaAttiva = vista;
-  $$('.nav-btn').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
+  $$('.menu-voce[data-vista]').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
   $$('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
   $('#titolo').textContent = TITOLI[vista];
   $('#filtro').classList.toggle('nascosto', vista === 'categorie' || vista === 'riepilogo');
@@ -185,14 +185,17 @@ async function mostraLista() {
         <ul>
           ${movs.map(m => {
             const c = catPerId[m.categoriaId];
-            const chip = c
-              ? `<span class="chip" style="--c:${c.colore}">${esc(c.nome)}</span>`
-              : `<span class="chip vuota">Da categorizzare</span>`;
+            const avatar = c
+              ? `<span class="avatar" style="--c:${c.colore}">${esc(m.descrizione.trim()[0] || "?")}</span>`
+              : `<span class="avatar vuota">?</span>`;
+            const cat = c ? esc(c.nome) : '<span class="cat-vuota">Da categorizzare</span>';
+            const [, mm, gg] = m.data.split('-');
             return `
-            <li ${m.sintetico ? '' : `data-mov="${esc(m.chiave)}"`} class="${m.sintetico ? 'sintetico' : ''}">
+            <li ${m.sintetico ? '' : `data-mov="${esc(m.chiave)}"`}>
+              ${avatar}
               <div class="sx">
                 <div class="descr">${esc(m.descrizione)}</div>
-                <div class="data">${m.data.split('-').reverse().join('/')} ${chip}</div>
+                <div class="sotto-riga">${cat} · ${+gg}/${+mm}</div>
                 ${m.commento ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
               <div class="importo ${m.entrata ? 'piu' : 'meno'}">
@@ -296,6 +299,9 @@ async function mostraRiepilogo() {
   const oggi = iso(new Date());
   const periodi = inizi.map((da, i) => ({ da, a: i + 1 < inizi.length ? giornoPrima(inizi[i + 1]) : oggi })).reverse();
 
+  const saldoConto = ultimoSaldo(movimenti.filter(m => m.conto === 'conto')) || 0;
+  let primo = null; // dati del periodo in corso, per il riquadro grande
+
   let html = `
     <section class="cards">
       <div class="card"><div class="card-tit">Deposito oggi</div><div class="card-val">${euro.format(saldoDep)}</div>
@@ -306,6 +312,8 @@ async function mostraRiepilogo() {
 
   if (!periodi.length) {
     html += '<p class="vuoto">Nessuno stipendio trovato. Importa un estratto conto.</p>';
+  } else {
+    html += '<div class="titolo-sezione">Periodi di stipendio</div>';
   }
 
   for (const p of periodi) {
@@ -322,6 +330,7 @@ async function mostraRiepilogo() {
     }
     const differenza = movs.reduce((s, m) => s + m.entrata - m.uscita, 0);
     const saldoFine = ultimoSaldo(movs);
+    if (!primo) primo = { entrate, spese, da: p.da };
 
     const riga = (nome, valore, colore, nota = '') => `
       <li><span class="pallino" style="background:${colore}"></span>
@@ -351,7 +360,17 @@ async function mostraRiepilogo() {
         ${saldoFine != null ? `<div class="saldo-fine">Saldo conto a fine periodo: <b>${euro.format(saldoFine)}</b></div>` : ''}
       </section>`;
   }
-  $('#riepilogo').innerHTML = html;
+  const hero = `
+    <section class="hero">
+      <div class="hero-label">Saldo conto</div>
+      <div class="hero-val">${euro.format(saldoConto)}</div>
+      ${primo ? `<div class="hero-sub">
+        <span class="piu">+${euro.format(primo.entrate)}</span>
+        <span class="meno">−${euro.format(primo.spese)}</span>
+        <span style="color:var(--testo-3)">dal ${dataBreve(primo.da)}</span>
+      </div>` : ''}
+    </section>`;
+  $('#riepilogo').innerHTML = hero + html;
 }
 
 // ================= Grafico spese =================
@@ -444,7 +463,7 @@ function torta(voci, totale) {
     const grande = a1 - a0 > Math.PI ? 1 : 0;
     const [x0, y0] = punto(a0, R), [x1, y1] = punto(a1, R);
     const [x2, y2] = punto(a1, r), [x3, y3] = punto(a0, r);
-    return `<path d="M${x0} ${y0} A${R} ${R} 0 ${grande} 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 ${grande} 0 ${x3} ${y3}Z" fill="${v.colore}" stroke="#fff" stroke-width="1.5"/>`;
+    return `<path d="M${x0} ${y0} A${R} ${R} 0 ${grande} 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 ${grande} 0 ${x3} ${y3}Z" fill="${v.colore}" stroke-width="2"/>`;
   }).join('');
   return `
     <svg viewBox="0 0 200 200" class="torta">

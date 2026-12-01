@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f2937">
+  <meta name="theme-color" content="#0b0b0c">
   <title>Finanza</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
@@ -16,20 +16,21 @@
     <h1 id="titolo">Riepilogo</h1>
   </header>
 
-  <!-- Menu laterale -->
+  <!-- Menu laterale: tutte le azioni -->
   <div id="menu" class="menu nascosto">
     <nav class="menu-box">
-      <div class="menu-titolo">Finanza</div>
+      <div class="menu-titolo"><img src="icons/icon-192.png" alt="">Finanza</div>
+      <button class="menu-voce" data-vista="riepilogo"><span class="ico">🏠</span>Riepilogo</button>
+      <button class="menu-voce" data-vista="movimenti"><span class="ico">📋</span>Movimenti</button>
+      <button class="menu-voce" data-vista="grafico"><span class="ico">📊</span>Grafico spese</button>
+      <button class="menu-voce" data-vista="categorie"><span class="ico">🏷️</span>Categorie</button>
+      <div class="menu-sezione">Azioni</div>
       <label class="menu-voce">
-        📄 Importa PDF
+        <span class="ico">📄</span>Importa PDF
         <input type="file" id="file" accept="application/pdf" multiple hidden>
       </label>
-      <button class="menu-voce" data-vista="riepilogo">🏠 Riepilogo</button>
-      <button class="menu-voce" data-vista="movimenti">📋 Movimenti</button>
-      <button class="menu-voce" data-vista="grafico">📊 Grafico spese</button>
-      <button class="menu-voce" data-vista="categorie">🏷️ Categorie</button>
-      <button class="menu-voce" id="nuova-cat-menu">➕ Nuova categoria</button>
-      <button class="menu-voce" id="riapplica">🔄 Categorizza i movimenti senza categoria</button>
+      <button class="menu-voce" id="nuova-cat-menu"><span class="ico">➕</span>Nuova categoria</button>
+      <button class="menu-voce" id="riapplica"><span class="ico">🔄</span>Categorizza movimenti</button>
     </nav>
   </div>
 
@@ -78,14 +79,6 @@
       <div id="lista-categorie"></div>
     </main>
   </div>
-
-  <!-- Barra in basso -->
-  <nav class="nav-basso">
-    <button class="nav-btn attiva" data-vista="riepilogo">Riepilogo</button>
-    <button class="nav-btn" data-vista="movimenti">Movimenti</button>
-    <button class="nav-btn" data-vista="grafico">Grafico</button>
-    <button class="nav-btn" data-vista="categorie">Categorie</button>
-  </nav>
 
   <!-- Modale categoria -->
   <div id="modale" class="modale nascosto">

@@ -2,7 +2,7 @@
 // Strategia "prima la rete": se c'è internet prende sempre la versione nuova
 // (e la salva), se non c'è usa la copia salvata.
 
-const CACHE = 'finanza-v2';
+const CACHE = 'finanza-v3';
 const FILE = [
   './', './index.html', './style.css', './app.js', './parser.js', './db.js', './rules.js',
   './manifest.json', './icons/icon-192.png', './icons/icon-512.png',
