@@ -1003,4 +1003,13 @@ aggiornaVocePin();
 navigator.storage?.persist?.().catch(() => {}); // chiede a Chrome di non cancellare i dati da solo
 categorizzaSenzaCategoria()
   .catch(err => { console.error(err); mostraEsito(['⚠️ ' + (err?.message || 'Errore nel database')]); })
-  .finally(() => vaiA('riepilogo'));
+  .finally(() => {
+    vaiA('riepilogo');
+    // L'animazione resta almeno un giro completo (1,4 s), poi sparisce in dissolvenza
+    const attesa = Math.max(0, 1400 - performance.now());
+    setTimeout(() => {
+      const pre = $('#preloader');
+      pre.classList.add('via');
+      setTimeout(() => pre.remove(), 400);
+    }, attesa);
+  });

@@ -11,6 +11,31 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Animazione di caricamento -->
+  <div id="preloader" class="preloader">
+    <svg class="pre-maiale" viewBox="0 0 2048 2048" aria-hidden="true">
+      <defs><clipPath id="sopra-fessura"><rect x="0" y="0" width="2048" height="770"/></clipPath></defs>
+      <g clip-path="url(#sopra-fessura)">
+        <g class="pre-moneta">
+          <circle cx="1025" cy="375" r="125"/>
+          <line x1="1025" y1="320" x2="1025" y2="430"/>
+        </g>
+      </g>
+      <g class="pre-corpo">
+        <rect x="650" y="1300" width="150" height="300" rx="60"/><rect x="870" y="1300" width="150" height="300" rx="60"/>
+        <rect x="1170" y="1300" width="150" height="300" rx="60"/><rect x="1390" y="1300" width="150" height="300" rx="60"/>
+        <path d="M1586 886 A100 100 0 1 1 1646 1014"/>
+        <polygon points="610,800 720,540 880,730"/>
+        <ellipse cx="1035" cy="1060" rx="605" ry="420"/>
+        <ellipse cx="435" cy="1035" rx="145" ry="145"/>
+        <ellipse class="pieno" cx="395" cy="1035" rx="25" ry="35"/><ellipse class="pieno" cx="485" cy="1035" rx="25" ry="35"/>
+        <circle class="pieno" cx="690" cy="890" r="40"/>
+        <rect class="pieno" x="930" y="770" width="190" height="56" rx="28"/>
+      </g>
+    </svg>
+    <div class="pre-nome">Finanza</div>
+    <div class="pre-puntini"><span></span><span></span><span></span></div>
+  </div>
   <header class="top">
     <button id="apri-menu" class="btn-menu" aria-label="Menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <h1 id="titolo">Riepilogo</h1>
