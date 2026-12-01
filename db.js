@@ -3,7 +3,7 @@
 import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 3;
+const DB_VERSIONE = 4;
 let dbPromise = null;
 
 function apri() {
@@ -29,7 +29,17 @@ function apri() {
       for (const [ver, agg] of Object.entries(AGGIUNTE)) {
         if (+ver <= e.oldVersion) continue;
         agg.categorie.forEach(c => tx.objectStore('categorie').put({ ...c, ordine: 1000 + +ver }));
-        agg.regole.forEach((r, i) => tx.objectStore('regole').add({ ...r, ordine: +ver * 10000 + i }));
+        agg.regole.forEach((r, i) => tx.objectStore('regole').add({ ordine: +ver * 10000 + i, ...r }));
+        // Rimette "da categorizzare" i movimenti da ricalcolare: all'avvio le regole li sistemano
+        if (agg.ricategorizza && db.objectStoreNames.contains('movimenti')) {
+          tx.objectStore('movimenti').openCursor().onsuccess = ev => {
+            const cur = ev.target.result;
+            if (!cur) return;
+            const m = cur.value;
+            if (!m.manuale && agg.ricategorizza.includes(m.categoriaId)) cur.update({ ...m, categoriaId: null });
+            cur.continue();
+          };
+        }
       }
     };
     req.onsuccess = () => resolve(req.result);

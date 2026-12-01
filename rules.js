@@ -36,6 +36,8 @@ export const CATEGORIE_INIZIALI = [
 // Regole: la prima che corrisponde vince (ordine = priorità).
 // testo: cercato (senza maiuscole) in descrizione + controparte
 // inizia: true = la descrizione deve iniziare con il testo
+// testi: lista di testi (basta uno)   min/max: importo minimo/massimo
+// importi: lista di importi esatti   multiplo: importo multiplo di (es. 7,40 → 7,40 / 14,80 / 22,20)
 // conto: 'conto' | 'deposito'   direzione: 'uscita' | 'entrata'   importo: valore esatto
 const r = (categoria, testo, extra = {}) => ({ categoria, testo, ...extra });
 
@@ -97,17 +99,28 @@ export const REGOLE_INIZIALI = [
 // Trova la categoria per un movimento
 export function trovaCategoria(m, regole) {
   const testo = (m.descrizione + ' ' + (m.controparte || '') + ' ' + (m.riferimento || '')).toLowerCase();
+  const importo = m.uscita || m.entrata;
+  const cent = Math.round(importo * 100);
   for (const reg of regole) {
     if (reg.conto && reg.conto !== m.conto) continue;
     if (reg.direzione === 'uscita' && !m.uscita) continue;
     if (reg.direzione === 'entrata' && !m.entrata) continue;
-    if (reg.importo != null && (m.uscita || m.entrata) !== reg.importo) continue;
+    if (reg.importo != null && importo !== reg.importo) continue;
+    if (reg.min != null && importo < reg.min) continue;
+    if (reg.max != null && importo > reg.max) continue;
+    if (reg.importi && !reg.importi.some(v => Math.round(v * 100) === cent)) continue;
+    if (reg.multiplo && (cent === 0 || cent % Math.round(reg.multiplo * 100) !== 0)) continue;
+    if (reg.testi && !reg.testi.some(t => testo.includes(t))) continue;
     if (reg.inizia && !m.descrizione.toLowerCase().startsWith(reg.testo)) continue;
     if (!reg.inizia && reg.testo && !testo.includes(reg.testo)) continue;
     return reg.categoria;
   }
   return null;
 }
+
+const TABACCHI = ['tabacc', 'laurenti emanuela', 'burdisso giovanni', 'rolando federico',
+  'caula massimo', 'tavella roberto', 'vivalda paola'];
+const BAR_TABACCHI = ['bar tom', 'de faule', 'bar le vele'];
 
 // ---------- Aggiunte successive (applicate una volta sola all'aggiornamento) ----------
 export const AGGIUNTE = {
@@ -118,6 +131,35 @@ export const AGGIUNTE = {
     regole: [
       r('salute', 'farmacia'),
       ...['luka kacurri', 'debora iacampo', 'giaccardi davide'].map(t => r('persone', t)),
+    ],
+  },
+  4: {
+    categorie: [
+      { id: 'carburante', nome: 'Carburante', gruppo: 'uscite', padre: 'trasporti', colore: '#1d4ed8' },
+    ],
+    // movimenti di queste categorie vengono ricalcolati con le regole nuove (tranne quelli cambiati a mano)
+    ricategorizza: ['tabaccheria', 'bar'],
+    regole: [
+      // Tabaccheria: sigarette (pacchetto 5–7 €) e ricariche puff (7,40 € o multipli)
+      r('ricariche', '', { testi: TABACCHI, direzione: 'uscita', multiplo: 7.40, ordine: -900000 }),
+      r('sigarette', '', { testi: TABACCHI, direzione: 'uscita', min: 5, max: 7, ordine: -899999 }),
+      // Bar-tabacchi: solo i prezzi esatti dei pacchetti
+      r('sigarette', '', { testi: BAR_TABACCHI, direzione: 'uscita', importi: [5.50, 5.70, 5.80, 6.30], ordine: -899998 }),
+      r('ricariche', 'smooke', { ordine: -899997 }),
+      // Tabaccherie trovate su internet
+      ...['rolando federico', 'caula massimo', 'tavella roberto', 'vivalda paola'].map(t => r('tabaccheria', t)),
+      // Ristoranti e bar
+      ...['horus', 'privata', 'scuffi giuseppe', 'cristiani sonny', 'cristiani bross', 'gusti e sapori',
+        'enzo e claudia', 'fonticelli alessandro', 'danzi valentina', 'w&w beinasco'].map(t => r('ristoranti', t)),
+      r('bar', 'cremeria'),
+      // Svago
+      ...['mad monkey', 'postojna', 'k1 speed', 'coomeet', 'comewel'].map(t => r('svago', t)),
+      // Shopping
+      ...['cisalfa', 'alba catti', 'flying tiger', 'tiger italia', 'driessen'].map(t => r('shopping', t)),
+      // Abbonamenti, tasse, carburante
+      ...['claude', 'anthropic'].map(t => r('abbonamenti', t)),
+      r('tasse', 'nexi'),
+      ...['q8', 'esso', 'tamoil'].map(t => r('carburante', t)),
     ],
   },
 };
