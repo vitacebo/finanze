@@ -1036,8 +1036,12 @@ categorizzaSenzaCategoria()
   .catch(err => { console.error(err); mostraEsito(['⚠️ ' + (err?.message || 'Errore nel database')]); })
   .finally(() => {
     vaiA('riepilogo');
-    // L'animazione resta almeno un giro completo (1,4 s), poi sparisce in dissolvenza
-    const attesa = Math.max(0, 1400 - performance.now());
+    // L'animazione fa sempre almeno 2 giri completi e si chiude solo alla fine di un giro
+    const GIRO = 1400;
+    const anim = document.querySelector('.pre-moneta')?.getAnimations?.()[0];
+    const fatto = anim && anim.currentTime != null ? anim.currentTime : performance.now();
+    const giri = Math.max(2, Math.ceil(fatto / GIRO));
+    const attesa = Math.max(0, giri * GIRO - fatto);
     setTimeout(() => {
       const pre = $('#preloader');
       pre.classList.add('via');
