@@ -5,8 +5,10 @@ import { analizzaEstratto } from './parser.js';
 import {
   salvaMovimenti, tuttiMovimenti, categorizzaSenzaCategoria, aggiornaMovimento,
   tutteCategorie, salvaCategoria, eliminaCategoria, contaMovimenti,
-  aggiungiRegolaDescrizione,
+  aggiungiRegolaDescrizione, tutteRegole, eliminaRegola, aggiungiMovimentoManuale, eliminaMovimento,
+  esportaTutto, ripristina,
 } from './db.js';
+import { haPin, verifica, impostaPin, rimuoviPin, avviaBlocco } from './pin.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = './lib/pdf.worker.min.mjs';
 
@@ -14,11 +16,12 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio',
   'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GRUPPI = { entrate: 'Entrate', uscite: 'Uscite', speciali: 'Speciali' };
-const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie' };
+const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie', regole: 'Regole' };
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
 let contoAttivo = 'conto';
+let testoRicerca = '';
 let filtroCat = ''; // '' = tutte, '_nessuna' = da categorizzare, altrimenti id categoria
 let vistaAttiva = 'riepilogo';
 
@@ -30,7 +33,7 @@ function vaiA(vista) {
   $$('.menu-voce[data-vista]').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
   $$('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
   $('#titolo').textContent = TITOLI[vista];
-  $('#filtro').classList.toggle('nascosto', vista === 'categorie' || vista === 'riepilogo');
+  $('#filtro').classList.toggle('nascosto', !['movimenti', 'grafico'].includes(vista));
   applicaFiltro();
 }
 
@@ -43,6 +46,7 @@ function aggiorna() {
   if (vistaAttiva === 'movimenti') mostraLista();
   if (vistaAttiva === 'grafico') mostraGrafico();
   if (vistaAttiva === 'categorie') mostraCategorie();
+  if (vistaAttiva === 'regole') mostraRegole();
 }
 
 $('#apri-menu').addEventListener('click', () => $('#menu').classList.remove('nascosto'));
@@ -140,6 +144,7 @@ $$('.tab').forEach(btn => {
 });
 
 $('#filtro-cat').addEventListener('change', e => { filtroCat = e.target.value; mostraLista(); });
+$('#cerca').addEventListener('input', e => { testoRicerca = e.target.value.trim().toLowerCase(); mostraLista(); });
 
 // Apre la lista movimenti filtrata su una categoria (dal grafico)
 function apriCategoria(id) {
@@ -169,7 +174,9 @@ async function mostraLista() {
     ? [filtroCat, ...categorie.filter(c => c.padre === filtroCat).map(c => c.id)] : null;
   const passaCat = m => !filtroCat || (filtroCat === '_nessuna' ? !catPerId[m.categoriaId] : idsCat.includes(m.categoriaId));
 
-  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m) && passaCat(m));
+  const passaRicerca = m => !testoRicerca ||
+    [m.descrizione, m.commento, m.controparte, m.riferimento].some(t => (t || '').toLowerCase().includes(testoRicerca));
+  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m) && passaCat(m) && passaRicerca(m));
   const lista = $('#lista');
 
   // Riquadro con il totale della categoria scelta
@@ -242,7 +249,7 @@ async function mostraLista() {
               ${avatar}
               <div class="sx">
                 <div class="descr">${esc(m.descrizione)}</div>
-                <div class="sotto-riga">${cat} · ${+gg}/${+mm}</div>
+                <div class="sotto-riga">${cat} · ${+gg}/${+mm}${m.aMano ? ' · <span class="a-mano">a mano</span>' : ''}</div>
                 ${m.commento && m.commento !== m.descrizione ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
               <div class="importo ${m.entrata || !m.uscita ? 'piu' : 'meno'}">
@@ -290,6 +297,7 @@ function apriModaleMovimento(m, categorie) {
   $('#mov-regola').checked = false;
   $('#mov-regola-testo').textContent = `Usa questa categoria per tutti i movimenti "${m.descrizione}"`;
   $('#mov-commento').value = m.commento || '';
+  $('#mov-elimina').classList.toggle('nascosto', !m.aMano);
   $('#modale-mov').classList.remove('nascosto');
 }
 
@@ -312,6 +320,48 @@ $('#mov-salva').addEventListener('click', async () => {
   aggiorna();
 });
 
+$('#mov-elimina').addEventListener('click', async () => {
+  if (!confirm(`Eliminare il movimento "${movInModifica.descrizione}"?`)) return;
+  await eliminaMovimento(movInModifica.chiave);
+  chiudiModaleMovimento();
+  aggiorna();
+});
+
+// ---------- Nuovo movimento a mano (es. contanti) ----------
+$('#nuovo-mov-menu').addEventListener('click', async () => {
+  chiudiMenu();
+  $('#nuovo-tipo').value = 'uscita';
+  $('#nuovo-importo').value = '';
+  $('#nuovo-descr').value = '';
+  $('#nuovo-data').value = iso(new Date());
+  $('#nuovo-categoria').innerHTML = opzioniCategorie(await tutteCategorie());
+  $('#nuovo-categoria').value = '';
+  $('#nuovo-commento').value = '';
+  $('#modale-nuovo').classList.remove('nascosto');
+});
+const chiudiNuovo = () => $('#modale-nuovo').classList.add('nascosto');
+$('#nuovo-annulla').addEventListener('click', chiudiNuovo);
+$('#modale-nuovo').addEventListener('click', e => { if (e.target.id === 'modale-nuovo') chiudiNuovo(); });
+$('#nuovo-salva').addEventListener('click', async () => {
+  const importo = Math.round(parseFloat(String($('#nuovo-importo').value).replace(',', '.')) * 100) / 100;
+  const descrizione = $('#nuovo-descr').value.trim();
+  const data = $('#nuovo-data').value;
+  if (!(importo > 0)) { $('#nuovo-importo').focus(); return; }
+  if (!descrizione) { $('#nuovo-descr').focus(); return; }
+  if (!data) { $('#nuovo-data').focus(); return; }
+  const tipo = $('#nuovo-tipo').value;
+  await aggiungiMovimentoManuale({
+    data, descrizione,
+    uscita: tipo === 'uscita' ? importo : 0,
+    entrata: tipo === 'entrata' ? importo : 0,
+    categoriaId: $('#nuovo-categoria').value || null,
+    commento: $('#nuovo-commento').value.trim(),
+  });
+  chiudiNuovo();
+  mostraEsito([`✅ Aggiunto: ${descrizione} ${tipo === 'uscita' ? '−' : '+'}${euro.format(importo)}`]);
+  vaiA('movimenti');
+});
+
 // ================= Riepilogo per periodo di stipendio =================
 const dataBreve = d => { const [y, m, g] = d.split('-'); return `${+g} ${MESI[+m - 1].slice(0, 3).toLowerCase()} ${y}`; };
 const giornoPrima = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return iso(x); };
@@ -319,13 +369,31 @@ const giornoPrima = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getD
 // Saldo dopo l'ultimo movimento della lista. Nello stesso giorno l'ordine non è noto,
 // quindi cerca il movimento il cui saldo non è il "saldo prima" di nessun altro.
 function ultimoSaldo(lista) {
-  if (!lista.length) return null;
-  const ultimoGiorno = lista.reduce((d, m) => (m.data > d ? m.data : d), '');
-  const delGiorno = lista.filter(m => m.data === ultimoGiorno && m.saldo != null);
+  const conSaldo = lista.filter(m => m.saldo != null); // i movimenti a mano non hanno saldo
+  if (!conSaldo.length) return null;
+  const ultimoGiorno = conSaldo.reduce((d, m) => (m.data > d ? m.data : d), '');
+  const delGiorno = conSaldo.filter(m => m.data === ultimoGiorno);
   const prima = m => Math.round((m.saldo + m.uscita - m.entrata) * 100);
   if (!delGiorno.length) return null;
   const fine = delGiorno.find(m => !delGiorno.some(x => x !== m && prima(x) === Math.round(m.saldo * 100)));
   return (fine || delGiorno[delGiorno.length - 1]).saldo;
+}
+
+// Periodi di stipendio: da uno stipendio al giorno prima del successivo (dal più recente)
+function periodiStipendio(movimenti, catPerId) {
+  const principale = c => (c && c.padre ? catPerId[c.padre] : c);
+  const stipendi = movimenti.filter(m => m.conto === 'conto' && principale(catPerId[m.categoriaId])?.id === 'stipendio')
+    .map(m => m.data).sort();
+  const inizi = [...new Set(stipendi)];
+  const oggi = iso(new Date());
+  return inizi.map((da, i) => ({ da, a: i + 1 < inizi.length ? giornoPrima(inizi[i + 1]) : oggi })).reverse();
+}
+
+// Spesa netta (uscite − rimborsi) di una categoria e delle sue sottocategorie in un intervallo
+function spesaCategoria(movimenti, categorie, idCat, da, a) {
+  const ids = [idCat, ...categorie.filter(c => c.padre === idCat).map(c => c.id)];
+  return movimenti.filter(m => m.conto === 'conto' && m.data >= da && m.data <= a && ids.includes(m.categoriaId))
+    .reduce((t, m) => t + m.uscita - m.entrata, 0);
 }
 
 async function mostraRiepilogo() {
@@ -343,11 +411,8 @@ async function mostraRiepilogo() {
     .reduce((s, m) => s + m.uscita - m.entrata, 0);
 
   // --- Periodi: da uno stipendio al giorno prima del successivo ---
-  const stipendi = movimenti.filter(m => m.conto === 'conto' && principale(catPerId[m.categoriaId])?.id === 'stipendio')
-    .map(m => m.data).sort();
-  const inizi = [...new Set(stipendi)];
   const oggi = iso(new Date());
-  const periodi = inizi.map((da, i) => ({ da, a: i + 1 < inizi.length ? giornoPrima(inizi[i + 1]) : oggi })).reverse();
+  const periodi = periodiStipendio(movimenti, catPerId);
 
   const saldoConto = ultimoSaldo(movimenti.filter(m => m.conto === 'conto')) || 0;
   let primo = null; // dati del periodo in corso, per il riquadro grande
@@ -359,6 +424,27 @@ async function mostraRiepilogo() {
       <div class="card"><div class="card-tit">Banca papà</div><div class="card-val">${euro.format(bancaPapa)}</div>
         <div class="card-sub">totale messo da parte</div></div>
     </section>`;
+
+  // Budget: periodo di stipendio in corso (o mese in corso se non ci sono stipendi)
+  const corrente = periodi[0] || { da: oggi.slice(0, 8) + '01', a: oggi };
+  const conBudget = categorie.filter(c => c.budget > 0);
+  const avvisi = [];
+  if (conBudget.length) {
+    html += '<div class="titolo-sezione">Budget di questo periodo</div><section class="budget">';
+    for (const c of conBudget) {
+      const speso = Math.max(0, spesaCategoria(movimenti, categorie, c.id, corrente.da, corrente.a));
+      const perc = speso / c.budget * 100;
+      const classe = perc >= 100 ? 'superato' : perc >= 80 ? 'attenzione' : '';
+      if (classe) avvisi.push({ nome: c.nome, perc, classe });
+      html += `
+        <div class="budget-riga">
+          <div class="budget-testa"><span>${esc(c.nome)}</span>
+            <span>${euro.format(speso)} di ${euro.format(c.budget)}</span></div>
+          <div class="barra"><div class="${classe}" style="width:${Math.min(perc, 100).toFixed(1)}%"></div></div>
+        </div>`;
+    }
+    html += '</section>';
+  }
 
   if (!periodi.length) {
     html += '<p class="vuoto">Nessuno stipendio trovato. Importa un estratto conto.</p>';
@@ -419,6 +505,8 @@ async function mostraRiepilogo() {
         <span class="meno">−${euro.format(primo.spese)}</span>
         <span style="color:var(--testo-3)">dal ${dataBreve(primo.da)}</span>
       </div>` : ''}
+      ${avvisi.length ? `<div class="avvisi">${avvisi.map(v =>
+        `<span class="avviso ${v.classe === 'superato' ? '' : 'attenzione'}">${v.classe === 'superato' ? '⚠️' : '⏳'} ${esc(v.nome)} ${Math.round(v.perc)}%</span>`).join('')}</div>` : ''}
     </section>`;
   $('#riepilogo').innerHTML = hero + html;
 }
@@ -460,8 +548,9 @@ async function mostraGrafico() {
     .sort((a, b) => b.tot - a.tot);
   const totale = voci.reduce((s, v) => s + v.tot, 0);
 
+  const andamento = graficoAndamento(movimenti, catPerId);
   if (!voci.length) {
-    $('#grafico').innerHTML = '<p class="vuoto">Nessuna spesa in questo periodo.</p>';
+    $('#grafico').innerHTML = '<p class="vuoto">Nessuna spesa in questo periodo.</p>' + andamento;
     return;
   }
 
@@ -490,7 +579,7 @@ async function mostraGrafico() {
         }).join('')}
       </ul>
       <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per vedere i suoi movimenti, la freccia per le sottocategorie.</p>
-    </section>`;
+    </section>${andamento}`;
 
   $$('[data-voce]').forEach(li => li.querySelector('.riga-legenda').addEventListener('click', e => {
     const d = li.querySelector('.dettaglio');
@@ -503,6 +592,41 @@ async function mostraGrafico() {
     apriCategoria(li.dataset.voce);
   }));
   $$('[data-apri]').forEach(el => el.addEventListener('click', () => apriCategoria(el.dataset.apri)));
+}
+
+// Grafico a barre: spese per periodo di stipendio (ultimi 8)
+function graficoAndamento(movimenti, catPerId) {
+  const periodi = periodiStipendio(movimenti, catPerId).slice(0, 8).reverse();
+  if (periodi.length < 2) return '';
+  const valori = periodi.map(p => movimenti
+    .filter(m => m.conto === 'conto' && m.data >= p.da && m.data <= p.a)
+    .reduce((t, m) => {
+      const c = catPerId[m.categoriaId];
+      if (!c) return t + m.uscita;
+      return c.gruppo === 'uscite' ? t + m.uscita - m.entrata : t;
+    }, 0));
+  const max = Math.max(...valori, 1);
+  const media = valori.reduce((a, b) => a + b, 0) / valori.length;
+  const W = 320, H = 170, base = 140, alto = 110, passo = W / periodi.length, larg = passo * 0.6;
+  const barre = periodi.map((p, i) => {
+    const h = valori[i] / max * alto;
+    const x = i * passo + (passo - larg) / 2;
+    const [, mm, gg] = p.da.split('-');
+    const ultimo = i === periodi.length - 1;
+    return `<rect x="${x}" y="${base - h}" width="${larg}" height="${h}" rx="4" fill="${ultimo ? 'var(--accento)' : 'var(--s3)'}"/>
+      <text x="${x + larg / 2}" y="${base - h - 5}" text-anchor="middle" class="val">${Math.round(valori[i])}</text>
+      <text x="${x + larg / 2}" y="${base + 14}" text-anchor="middle">${+gg} ${MESI[+mm - 1].slice(0, 3).toLowerCase()}</text>`;
+  }).join('');
+  const yMedia = base - media / max * alto;
+  return `
+    <section class="card-andamento">
+      <h3>Andamento spese</h3>
+      <div class="sub">Per periodo di stipendio · media ${euro.format(media)} (linea tratteggiata)</div>
+      <svg viewBox="0 0 ${W} ${H}" class="barre">
+        ${barre}
+        <line x1="0" x2="${W}" y1="${yMedia}" y2="${yMedia}" stroke="var(--testo-3)" stroke-dasharray="4 4"/>
+      </svg>
+    </section>`;
 }
 
 // Disegna una torta (ciambella) in SVG
@@ -563,7 +687,7 @@ function rigaCategoria(c, n, sotto) {
   return `
     <li data-cat="${c.id}" class="${sotto ? 'sotto' : ''}">
       <span class="pallino" style="background:${c.colore}"></span>
-      <span class="nome">${esc(c.nome)}</span>
+      <span class="nome">${esc(c.nome)}${c.budget > 0 ? ` <span class="conta">· budget ${euro.format(c.budget)}</span>` : ''}</span>
       <span class="conta">${n}</span>
     </li>`;
 }
@@ -581,6 +705,7 @@ async function apriModaleCategoria(cat) {
   $('#modale-titolo').textContent = cat ? 'Modifica categoria' : 'Nuova categoria';
   $('#cat-nome').value = cat ? cat.nome : '';
   $('#cat-colore').value = cat ? cat.colore : '#3b82f6';
+  $('#cat-budget').value = cat && cat.budget > 0 ? cat.budget : '';
 
   let opzioni = Object.entries(GRUPPI)
     .map(([g, t]) => `<option value="g:${g}">Categoria principale – ${t}</option>`).join('');
@@ -610,6 +735,8 @@ $('#cat-salva').addEventListener('click', async () => {
   const cat = catInModifica ? { ...catInModifica } : {};
   cat.nome = nome;
   cat.colore = $('#cat-colore').value;
+  const budget = parseFloat(String($('#cat-budget').value).replace(',', '.'));
+  cat.budget = budget > 0 ? budget : null;
   if (tipo === 'g') { cat.padre = null; cat.gruppo = val; }
   else { cat.padre = val; cat.gruppo = categorie.find(c => c.id === val).gruppo; }
 
@@ -637,6 +764,127 @@ $('#cat-elimina').addEventListener('click', async () => {
   mostraCategorie();
 });
 
+// ================= Regole =================
+function descriviRegola(r) {
+  const parti = [];
+  if (r.testo) parti.push(r.inizia ? `inizia con "${r.testo}"` : `contiene "${r.testo}"`);
+  if (r.testi) parti.push(r.testi.length > 3 ? `uno di ${r.testi.length} negozi (${r.testi.slice(0, 2).join(', ')}…)` : r.testi.join(', '));
+  if (r.conto === 'deposito') parti.push('nel deposito');
+  if (r.direzione) parti.push(r.direzione === 'uscita' ? 'in uscita' : 'in entrata');
+  if (r.importo != null) parti.push(`importo ${euro.format(r.importo)}`);
+  if (r.min != null || r.max != null) parti.push(`tra ${euro.format(r.min ?? 0)} e ${euro.format(r.max ?? 0)}`);
+  if (r.importi) parti.push(`importi ${r.importi.map(v => euro.format(v)).join(', ')}`);
+  if (r.multiplo) parti.push(`multipli di ${euro.format(r.multiplo)}`);
+  return parti.join(' · ') || 'tutti i movimenti';
+}
+
+async function mostraRegole() {
+  const attuale = nuovoDisegno('regole');
+  const [regole, categorie] = await Promise.all([tutteRegole(), tutteCategorie()]);
+  if (!attuale()) return;
+  const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
+  const tue = regole.filter(r => r.utente || r.ordine < -1e11);
+  const auto = regole.filter(r => !tue.includes(r));
+  const riga = r => {
+    const c = catPerId[r.categoria];
+    return `<li class="regola">
+      <span class="pallino" style="background:${c ? c.colore : '#555'}"></span>
+      <div class="testo-regola">${c ? esc(c.nome) : '<i>categoria eliminata</i>'}<small>${esc(descriviRegola(r))}</small></div>
+      <button data-elimina-regola="${r.id}">Elimina</button></li>`;
+  };
+  $('#lista-regole').innerHTML = `
+    <p class="nota" style="text-align:left">Le regole decidono la categoria dei movimenti importati. Vince la prima che corrisponde, nell'ordine qui sotto.</p>
+    <section class="gruppo"><h2>Create da te (${tue.length})</h2><ul>
+      ${tue.map(riga).join('') || '<li class="vuoto-piccolo">Nessuna. Si creano con "Usa questa categoria per tutti" quando modifichi un movimento.</li>'}
+    </ul></section>
+    <section class="gruppo"><h2>Automatiche (${auto.length})</h2><ul>${auto.map(riga).join('')}</ul></section>`;
+  $$('[data-elimina-regola]').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Eliminare questa regola? I movimenti già categorizzati non cambiano.')) return;
+    await eliminaRegola(+b.dataset.eliminaRegola);
+    mostraRegole();
+  }));
+}
+
+// ================= Backup =================
+$('#esporta').addEventListener('click', async () => {
+  chiudiMenu();
+  const dati = await esportaTutto();
+  const nome = `finanza-backup-${iso(new Date())}.json`;
+  const file = new File([JSON.stringify(dati)], nome, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Backup Finanza' });
+      mostraEsito([`✅ Backup pronto: ${dati.movimenti.length} movimenti`]);
+      return;
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') return; // condivisione annullata
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  mostraEsito([`✅ Backup salvato nei Download: ${nome}`]);
+});
+
+$('#file-backup').addEventListener('change', async e => {
+  chiudiMenu();
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const dati = JSON.parse(await f.text());
+    const quando = dati.creato ? new Date(dati.creato).toLocaleString('it-IT') : 'data sconosciuta';
+    if (!confirm(`Ripristinare il backup del ${quando}?\n\nTutti i dati attuali verranno sostituiti.`)) return;
+    const n = await ripristina(dati);
+    mostraEsito([`✅ Backup ripristinato: ${n} movimenti`]);
+    vaiA('riepilogo');
+  } catch (err) {
+    mostraEsito(['❌ ' + (err.message || 'File non valido')]);
+  }
+});
+
+// ================= PIN =================
+function aggiornaVocePin() { $('#pin-menu-testo').textContent = haPin() ? 'Blocco con PIN (attivo)' : 'Blocco con PIN'; }
+
+$('#pin-menu').addEventListener('click', () => {
+  chiudiMenu();
+  const attivo = haPin();
+  $('#pin-titolo').textContent = attivo ? 'Cambia o rimuovi il PIN' : 'Imposta un PIN';
+  $('#pin-info').textContent = attivo
+    ? 'Per cambiare o togliere il PIN inserisci prima quello attuale.'
+    : "L'app chiederà il PIN all'apertura e dopo 1 minuto in secondo piano. Se lo dimentichi dovrai cancellare i dati dell'app: fai prima un backup.";
+  $('#pin-attuale-box').classList.toggle('nascosto', !attivo);
+  $('#pin-rimuovi').classList.toggle('nascosto', !attivo);
+  ['#pin-attuale', '#pin-nuovo', '#pin-ripeti'].forEach(id => { $(id).value = ''; });
+  $('#pin-errore').textContent = '';
+  $('#modale-pin').classList.remove('nascosto');
+});
+const chiudiPin = () => $('#modale-pin').classList.add('nascosto');
+$('#pin-annulla').addEventListener('click', chiudiPin);
+$('#modale-pin').addEventListener('click', e => { if (e.target.id === 'modale-pin') chiudiPin(); });
+
+$('#pin-salva').addEventListener('click', async () => {
+  const err = t => { $('#pin-errore').textContent = t; };
+  if (haPin() && !(await verifica($('#pin-attuale').value))) return err('Il PIN attuale non è corretto.');
+  const nuovo = $('#pin-nuovo').value;
+  if (!/^\d{4,6}$/.test(nuovo)) return err('Il PIN deve avere da 4 a 6 cifre.');
+  if (nuovo !== $('#pin-ripeti').value) return err('I due PIN non coincidono.');
+  await impostaPin(nuovo);
+  chiudiPin();
+  aggiornaVocePin();
+  mostraEsito(['🔒 PIN salvato']);
+});
+
+$('#pin-rimuovi').addEventListener('click', async () => {
+  if (!(await verifica($('#pin-attuale').value))) { $('#pin-errore').textContent = 'Il PIN attuale non è corretto.'; return; }
+  rimuoviPin();
+  chiudiPin();
+  aggiornaVocePin();
+  mostraEsito(['🔓 PIN rimosso']);
+});
+
 // ================= Utility =================
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -648,6 +896,9 @@ if ('serviceWorker' in navigator) {
 }
 
 // Avvio
+avviaBlocco();
+aggiornaVocePin();
+navigator.storage?.persist?.().catch(() => {}); // chiede a Chrome di non cancellare i dati da solo
 categorizzaSenzaCategoria()
   .catch(err => { console.error(err); mostraEsito(['⚠️ ' + (err?.message || 'Errore nel database')]); })
   .finally(() => vaiA('riepilogo'));

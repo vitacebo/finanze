@@ -242,3 +242,64 @@ main { padding: 0 16px; }
 .riassunto-cat button { border: none; background: var(--s3); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
 .riga-legenda .nome { cursor: pointer; }
 .dettaglio li { cursor: pointer; }
+
+/* ---------- Ricerca ---------- */
+.filtro-cat { display: flex; flex-direction: column; gap: 8px; }
+.filtro-cat input[type=search] {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--s3); border-radius: 12px; background: var(--s1); font-size: 15px;
+}
+
+/* ---------- Budget ---------- */
+.budget { background: var(--s1); border-radius: var(--r); padding: 6px 14px 10px; margin-bottom: 22px; }
+.budget-riga { padding: 10px 0; border-bottom: 1px solid var(--s2); }
+.budget-riga:last-child { border-bottom: none; }
+.budget-testa { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+.budget-testa span:last-child { color: var(--testo-2); font-size: 13px; }
+.barra { height: 8px; border-radius: 4px; background: var(--s3); overflow: hidden; }
+.barra > div { height: 100%; border-radius: 4px; background: var(--verde); }
+.barra > div.attenzione { background: var(--ambra); }
+.barra > div.superato { background: var(--rosso); }
+.avvisi { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.avviso { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(248,113,113,.14); color: var(--rosso); }
+.avviso.attenzione { background: rgba(251,191,36,.14); color: var(--ambra); }
+
+/* ---------- Andamento ---------- */
+.card-andamento { background: var(--s1); border-radius: var(--r); padding: 16px; margin-top: 14px; }
+.card-andamento h3 { font-size: 15px; margin-bottom: 4px; }
+.card-andamento .sub { font-size: 12px; color: var(--testo-3); margin-bottom: 10px; }
+.barre { width: 100%; height: auto; display: block; }
+.barre text { font-size: 9px; fill: var(--testo-2); }
+.barre .val { fill: var(--testo); font-weight: 600; }
+
+/* ---------- Regole ---------- */
+.regola { display: flex; align-items: center; gap: 12px; }
+.regola .testo-regola { flex: 1; min-width: 0; }
+.regola .testo-regola small { display: block; color: var(--testo-3); font-size: 12px; }
+.regola button { border: none; background: rgba(248,113,113,.14); color: var(--rosso); border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.gruppo li.regola { cursor: default; }
+
+/* ---------- Modali extra ---------- */
+.due-colonne { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modale-box input[type=date], .modale-box input[type=password] {
+  padding: 12px; border: 1px solid var(--s3); border-radius: 12px; background: var(--s2); font-size: 16px; color: var(--testo); width: 100%;
+}
+.errore { color: var(--rosso); font-size: 13px; min-height: 18px; }
+.a-mano { color: var(--accento); }
+
+/* ---------- Schermata di blocco ---------- */
+.blocco {
+  position: fixed; inset: 0; z-index: 100; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px;
+}
+.blocco-logo { width: 72px; height: 72px; border-radius: 50%; }
+.blocco-titolo { font-size: 18px; font-weight: 600; }
+.punti { display: flex; gap: 14px; height: 16px; }
+.punto { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--testo-2); }
+.punto.pieno { background: var(--testo); border-color: var(--testo); }
+.tastierino { display: grid; grid-template-columns: repeat(3, 76px); gap: 14px; margin-top: 10px; }
+.tastierino button {
+  width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--s3); background: var(--s1);
+  font-size: 26px; font-weight: 500;
+}
+.tastierino button:active { background: var(--s3); }

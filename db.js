@@ -194,8 +194,51 @@ export async function aggiungiRegolaDescrizione(descrizione, categoria) {
   const movs = (await tuttiMovimenti())
     .filter(m => m.descrizione.toLowerCase() === testo && !m.manuale && m.categoriaId !== categoria);
   await inTransazione(['regole', 'movimenti'], tx => {
-    tx.objectStore('regole').add({ categoria, testo, inizia: true, ordine: -Date.now() });
+    tx.objectStore('regole').add({ categoria, testo, inizia: true, utente: true, ordine: -Date.now() });
     movs.forEach(m => tx.objectStore('movimenti').put({ ...m, categoriaId: categoria }));
   });
   return movs.length;
+}
+
+export async function eliminaRegola(id) {
+  await inTransazione('regole', tx => { tx.objectStore('regole').delete(id); });
+}
+
+// ---------- Movimenti inseriti a mano ----------
+
+export async function aggiungiMovimentoManuale(m) {
+  const mov = {
+    chiave: 'man:' + Date.now(), conto: 'conto', saldo: null, idTransazione: '', controparte: '',
+    riferimento: 'Inserito a mano', manuale: true, aMano: true, ...m,
+  };
+  await inTransazione('movimenti', tx => { tx.objectStore('movimenti').add(mov); });
+  return mov;
+}
+
+export async function eliminaMovimento(chiave) {
+  await inTransazione('movimenti', tx => { tx.objectStore('movimenti').delete(chiave); });
+}
+
+// ---------- Backup ----------
+
+export async function esportaTutto() {
+  return {
+    app: 'finanza', versione: DB_VERSIONE, creato: new Date().toISOString(),
+    movimenti: await tuttiMovimenti(), categorie: await tutteCategorie(), regole: await tutteRegole(),
+  };
+}
+
+// Sostituisce tutti i dati con quelli del backup
+export async function ripristina(dati) {
+  if (!dati || dati.app !== 'finanza' || !Array.isArray(dati.movimenti) || !Array.isArray(dati.categorie) || !Array.isArray(dati.regole)) {
+    throw new Error('Il file non è un backup di Finanza.');
+  }
+  await inTransazione(['movimenti', 'categorie', 'regole'], tx => {
+    for (const nome of ['movimenti', 'categorie', 'regole']) {
+      const st = tx.objectStore(nome);
+      st.clear();
+      dati[nome].forEach(x => st.put(x));
+    }
+  });
+  return dati.movimenti.length;
 }
