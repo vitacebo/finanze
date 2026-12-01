@@ -18,12 +18,50 @@
 
   <div id="esito" class="esito nascosto"></div>
 
-  <nav class="tabs">
-    <button class="tab attiva" data-conto="conto">Conto</button>
-    <button class="tab" data-conto="deposito">Deposito</button>
+  <!-- Vista Movimenti -->
+  <div id="vista-movimenti" class="vista">
+    <nav class="tabs">
+      <button class="tab attiva" data-conto="conto">Conto</button>
+      <button class="tab" data-conto="deposito">Deposito</button>
+    </nav>
+    <main id="lista"></main>
+  </div>
+
+  <!-- Vista Categorie -->
+  <div id="vista-categorie" class="vista nascosto">
+    <main>
+      <button id="nuova-cat" class="btn-largo">+ Nuova categoria</button>
+      <div id="lista-categorie"></div>
+    </main>
+  </div>
+
+  <!-- Barra in basso -->
+  <nav class="nav-basso">
+    <button class="nav-btn attiva" data-vista="movimenti">Movimenti</button>
+    <button class="nav-btn" data-vista="categorie">Categorie</button>
   </nav>
 
-  <main id="lista"></main>
+  <!-- Modale categoria -->
+  <div id="modale" class="modale nascosto">
+    <div class="modale-box">
+      <h2 id="modale-titolo">Nuova categoria</h2>
+      <label>Nome
+        <input type="text" id="cat-nome" maxlength="40">
+      </label>
+      <label>Colore
+        <input type="color" id="cat-colore">
+      </label>
+      <label>Posizione
+        <select id="cat-posizione"></select>
+      </label>
+      <div class="modale-azioni">
+        <button id="cat-elimina" class="btn-rosso">Elimina</button>
+        <span class="spazio"></span>
+        <button id="cat-annulla" class="btn-grigio">Annulla</button>
+        <button id="cat-salva" class="btn-blu">Salva</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>

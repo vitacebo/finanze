@@ -1,7 +1,9 @@
 // db.js — Salvataggio dei dati sul telefono (IndexedDB)
 
+import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, trovaCategoria } from './rules.js';
+
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 1;
+const DB_VERSIONE = 2;
 let dbPromise = null;
 
 function apri() {
@@ -14,6 +16,14 @@ function apri() {
         const s = db.createObjectStore('movimenti', { keyPath: 'chiave' });
         s.createIndex('data', 'data');
       }
+      if (!db.objectStoreNames.contains('categorie')) {
+        const s = db.createObjectStore('categorie', { keyPath: 'id' });
+        CATEGORIE_INIZIALI.forEach((c, i) => s.add({ ...c, ordine: i }));
+      }
+      if (!db.objectStoreNames.contains('regole')) {
+        const s = db.createObjectStore('regole', { keyPath: 'id', autoIncrement: true });
+        REGOLE_INIZIALI.forEach((r, i) => s.add({ ...r, ordine: i * 10 }));
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -21,28 +31,102 @@ function apri() {
   return dbPromise;
 }
 
-// Salva i movimenti nuovi e scarta quelli già presenti (stessa chiave)
-export async function salvaMovimenti(lista) {
+// Utility: legge tutto uno store
+async function tutti(store, indice) {
   const db = await apri();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('movimenti', 'readwrite');
-    const store = tx.objectStore('movimenti');
-    let nuovi = 0, doppioni = 0;
-    for (const m of lista) {
-      const req = store.add({ ...m, categoriaId: null, commento: '' });
-      req.onsuccess = () => nuovi++;
-      req.onerror = e => { e.preventDefault(); e.stopPropagation(); doppioni++; };
-    }
-    tx.oncomplete = () => resolve({ nuovi, doppioni });
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-export async function tuttiMovimenti() {
-  const db = await apri();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction('movimenti').objectStore('movimenti').index('data').getAll();
+    const s = db.transaction(store).objectStore(store);
+    const req = (indice ? s.index(indice) : s).getAll();
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
+
+// Utility: esegue operazioni in una transazione e aspetta la fine
+async function inTransazione(stores, fn) {
+  const db = await apri();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite');
+    let risultato;
+    Promise.resolve(fn(tx)).then(r => { risultato = r; });
+    tx.oncomplete = () => resolve(risultato);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ---------- Movimenti ----------
+
+export const tuttiMovimenti = () => tutti('movimenti', 'data');
+
+// Salva i movimenti nuovi (con categoria automatica) e scarta quelli già presenti
+export async function salvaMovimenti(lista) {
+  const regole = await tutteRegole();
+  return inTransazione('movimenti', tx => {
+    const store = tx.objectStore('movimenti');
+    const conteggio = { nuovi: 0, doppioni: 0 };
+    for (const m of lista) {
+      const req = store.add({ ...m, categoriaId: trovaCategoria(m, regole), commento: '' });
+      req.onsuccess = () => conteggio.nuovi++;
+      req.onerror = e => { e.preventDefault(); e.stopPropagation(); conteggio.doppioni++; };
+    }
+    return conteggio;
+  });
+}
+
+// Applica le regole ai movimenti che non hanno ancora una categoria
+export async function categorizzaSenzaCategoria() {
+  const regole = await tutteRegole();
+  const movs = (await tuttiMovimenti()).filter(m => !m.categoriaId);
+  let n = 0;
+  await inTransazione('movimenti', tx => {
+    const store = tx.objectStore('movimenti');
+    for (const m of movs) {
+      const c = trovaCategoria(m, regole);
+      if (c) { store.put({ ...m, categoriaId: c }); n++; }
+    }
+  });
+  return n;
+}
+
+// ---------- Categorie ----------
+
+export const tutteCategorie = async () =>
+  (await tutti('categorie')).sort((a, b) => a.ordine - b.ordine);
+
+export async function salvaCategoria(cat) {
+  if (!cat.id) {
+    cat.id = 'c' + Date.now();
+    cat.ordine = Date.now();
+  }
+  await inTransazione('categorie', tx => { tx.objectStore('categorie').put(cat); });
+  return cat;
+}
+
+// Conta i movimenti di una categoria e delle sue sottocategorie
+export async function contaMovimenti(id) {
+  const ids = await idConSottocategorie(id);
+  return (await tuttiMovimenti()).filter(m => ids.includes(m.categoriaId)).length;
+}
+
+async function idConSottocategorie(id) {
+  const cats = await tutteCategorie();
+  return [id, ...cats.filter(c => c.padre === id).map(c => c.id)];
+}
+
+// Elimina categoria + sottocategorie + i loro movimenti + le loro regole
+export async function eliminaCategoria(id) {
+  const ids = await idConSottocategorie(id);
+  const movs = (await tuttiMovimenti()).filter(m => ids.includes(m.categoriaId));
+  const regole = (await tutteRegole()).filter(r => ids.includes(r.categoria));
+  await inTransazione(['categorie', 'movimenti', 'regole'], tx => {
+    ids.forEach(i => tx.objectStore('categorie').delete(i));
+    movs.forEach(m => tx.objectStore('movimenti').delete(m.chiave));
+    regole.forEach(r => tx.objectStore('regole').delete(r.id));
+  });
+  return movs.length;
+}
+
+// ---------- Regole ----------
+
+export const tutteRegole = async () =>
+  (await tutti('regole')).sort((a, b) => a.ordine - b.ordine);
