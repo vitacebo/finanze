@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2937">
+  <title>Finanze</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Finanze</h1>
+    <label class="btn">
+      Importa PDF
+      <input type="file" id="file" accept="application/pdf" multiple hidden>
+    </label>
+  </header>
+
+  <div id="esito" class="esito nascosto"></div>
+
+  <nav class="tabs">
+    <button class="tab attiva" data-conto="conto">Conto</button>
+    <button class="tab" data-conto="deposito">Deposito</button>
+  </nav>
+
+  <main id="lista"></main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
