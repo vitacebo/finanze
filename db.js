@@ -3,7 +3,7 @@
 import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 4;
+const DB_VERSIONE = 5;
 let dbPromise = null;
 
 function apri() {

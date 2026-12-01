@@ -120,6 +120,7 @@ export function trovaCategoria(m, regole) {
 
 const TABACCHI = ['tabacc', 'laurenti emanuela', 'burdisso giovanni', 'rolando federico',
   'caula massimo', 'tavella roberto', 'vivalda paola'];
+const TABACCHI_2 = [...TABACCHI, 'debora iacampo', 'giaccardi davide'];
 const BAR_TABACCHI = ['bar tom', 'de faule', 'bar le vele'];
 
 // ---------- Aggiunte successive (applicate una volta sola all'aggiornamento) ----------
@@ -160,6 +161,17 @@ export const AGGIUNTE = {
       ...['claude', 'anthropic'].map(t => r('abbonamenti', t)),
       r('tasse', 'nexi'),
       ...['q8', 'esso', 'tamoil'].map(t => r('carburante', t)),
+    ],
+  },
+  5: {
+    categorie: [],
+    ricategorizza: ['tabaccheria', 'persone'],
+    regole: [
+      // Debora Iacampo e Giaccardi Davide sono tabaccherie
+      r('ricariche', '', { testi: TABACCHI_2, direzione: 'uscita', multiplo: 9, ordine: -910004 }), // vecchie ricariche da 9 €
+      r('ricariche', '', { testi: TABACCHI_2, direzione: 'uscita', multiplo: 7.40, ordine: -910003 }),
+      r('sigarette', '', { testi: TABACCHI_2, direzione: 'uscita', min: 5, max: 7, ordine: -910002 }),
+      r('tabaccheria', '', { testi: ['debora iacampo', 'giaccardi davide'], ordine: -910001 }),
     ],
   },
 };
