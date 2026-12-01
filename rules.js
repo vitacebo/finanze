@@ -108,3 +108,16 @@ export function trovaCategoria(m, regole) {
   }
   return null;
 }
+
+// ---------- Aggiunte successive (applicate una volta sola all'aggiornamento) ----------
+export const AGGIUNTE = {
+  3: {
+    categorie: [
+      { id: 'salute', nome: 'Salute', gruppo: 'uscite', padre: null, colore: '#e11d48' },
+    ],
+    regole: [
+      r('salute', 'farmacia'),
+      ...['luka kacurri', 'debora iacampo', 'giaccardi davide'].map(t => r('persone', t)),
+    ],
+  },
+};

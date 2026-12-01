@@ -1,16 +1,16 @@
 // db.js — Salvataggio dei dati sul telefono (IndexedDB)
 
-import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, trovaCategoria } from './rules.js';
+import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 2;
+const DB_VERSIONE = 3;
 let dbPromise = null;
 
 function apri() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NOME, DB_VERSIONE);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = e => {
       const db = req.result;
       if (!db.objectStoreNames.contains('movimenti')) {
         const s = db.createObjectStore('movimenti', { keyPath: 'chiave' });
@@ -23,6 +23,13 @@ function apri() {
       if (!db.objectStoreNames.contains('regole')) {
         const s = db.createObjectStore('regole', { keyPath: 'id', autoIncrement: true });
         REGOLE_INIZIALI.forEach((r, i) => s.add({ ...r, ordine: i * 10 }));
+      }
+      // Aggiunte delle versioni successive (categorie e regole nuove)
+      const tx = req.transaction;
+      for (const [ver, agg] of Object.entries(AGGIUNTE)) {
+        if (+ver <= e.oldVersion) continue;
+        agg.categorie.forEach(c => tx.objectStore('categorie').put({ ...c, ordine: 1000 + +ver }));
+        agg.regole.forEach((r, i) => tx.objectStore('regole').add({ ...r, ordine: +ver * 10000 + i }));
       }
     };
     req.onsuccess = () => resolve(req.result);
