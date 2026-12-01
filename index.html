@@ -5,12 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1f2937">
   <title>Finanze</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <button id="apri-menu" class="btn-menu" aria-label="Menu">☰</button>
-    <h1 id="titolo">Movimenti</h1>
+    <h1 id="titolo">Riepilogo</h1>
   </header>
 
   <!-- Menu laterale -->
@@ -21,6 +24,7 @@
         📄 Importa PDF
         <input type="file" id="file" accept="application/pdf" multiple hidden>
       </label>
+      <button class="menu-voce" data-vista="riepilogo">🏠 Riepilogo</button>
       <button class="menu-voce" data-vista="movimenti">📋 Movimenti</button>
       <button class="menu-voce" data-vista="grafico">📊 Grafico spese</button>
       <button class="menu-voce" data-vista="categorie">🏷️ Categorie</button>
@@ -48,8 +52,13 @@
     </div>
   </div>
 
+  <!-- Vista Riepilogo -->
+  <div id="vista-riepilogo" class="vista">
+    <main id="riepilogo"></main>
+  </div>
+
   <!-- Vista Movimenti -->
-  <div id="vista-movimenti" class="vista">
+  <div id="vista-movimenti" class="vista nascosto">
     <nav class="tabs">
       <button class="tab attiva" data-conto="conto">Conto</button>
       <button class="tab" data-conto="deposito">Deposito</button>
@@ -72,7 +81,8 @@
 
   <!-- Barra in basso -->
   <nav class="nav-basso">
-    <button class="nav-btn attiva" data-vista="movimenti">Movimenti</button>
+    <button class="nav-btn attiva" data-vista="riepilogo">Riepilogo</button>
+    <button class="nav-btn" data-vista="movimenti">Movimenti</button>
     <button class="nav-btn" data-vista="grafico">Grafico</button>
     <button class="nav-btn" data-vista="categorie">Categorie</button>
   </nav>

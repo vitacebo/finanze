@@ -14,12 +14,12 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio',
   'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GRUPPI = { entrate: 'Entrate', uscite: 'Uscite', speciali: 'Speciali' };
-const TITOLI = { movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie' };
+const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie' };
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
 let contoAttivo = 'conto';
-let vistaAttiva = 'movimenti';
+let vistaAttiva = 'riepilogo';
 
 // ================= Navigazione e menu =================
 $$('[data-vista]').forEach(btn => btn.addEventListener('click', () => { chiudiMenu(); vaiA(btn.dataset.vista); }));
@@ -29,11 +29,12 @@ function vaiA(vista) {
   $$('.nav-btn').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
   $$('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
   $('#titolo').textContent = TITOLI[vista];
-  $('#filtro').classList.toggle('nascosto', vista === 'categorie');
+  $('#filtro').classList.toggle('nascosto', vista === 'categorie' || vista === 'riepilogo');
   aggiorna();
 }
 
 function aggiorna() {
+  if (vistaAttiva === 'riepilogo') mostraRiepilogo();
   if (vistaAttiva === 'movimenti') mostraLista();
   if (vistaAttiva === 'grafico') mostraGrafico();
   if (vistaAttiva === 'categorie') mostraCategorie();
@@ -261,6 +262,98 @@ $('#mov-salva').addEventListener('click', async () => {
   aggiorna();
 });
 
+// ================= Riepilogo per periodo di stipendio =================
+const dataBreve = d => { const [y, m, g] = d.split('-'); return `${+g} ${MESI[+m - 1].slice(0, 3).toLowerCase()} ${y}`; };
+const giornoPrima = d => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return iso(x); };
+
+// Saldo dopo l'ultimo movimento della lista. Nello stesso giorno l'ordine non è noto,
+// quindi cerca il movimento il cui saldo non è il "saldo prima" di nessun altro.
+function ultimoSaldo(lista) {
+  if (!lista.length) return null;
+  const ultimoGiorno = lista.reduce((d, m) => (m.data > d ? m.data : d), '');
+  const delGiorno = lista.filter(m => m.data === ultimoGiorno && m.saldo != null);
+  const prima = m => Math.round((m.saldo + m.uscita - m.entrata) * 100);
+  const fine = delGiorno.find(m => !delGiorno.some(x => x !== m && prima(x) === Math.round(m.saldo * 100)));
+  return (fine || delGiorno[delGiorno.length - 1]).saldo;
+}
+
+async function mostraRiepilogo() {
+  const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
+  const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
+  const principale = c => (c && c.padre ? catPerId[c.padre] : c);
+
+  // --- Card in alto: deposito e Banca papà (da sempre) ---
+  const dep = movimenti.filter(m => m.conto === 'deposito');
+  const saldoDep = ultimoSaldo(dep) || 0;
+  const interessi = dep.filter(eInteresse).reduce((s, m) => s + m.entrata - m.uscita, 0);
+  const bancaPapa = movimenti.filter(m => m.conto === 'conto' && m.categoriaId === 'banca-papa')
+    .reduce((s, m) => s + m.uscita - m.entrata, 0);
+
+  // --- Periodi: da uno stipendio al giorno prima del successivo ---
+  const stipendi = movimenti.filter(m => m.conto === 'conto' && principale(catPerId[m.categoriaId])?.id === 'stipendio')
+    .map(m => m.data).sort();
+  const inizi = [...new Set(stipendi)];
+  const oggi = iso(new Date());
+  const periodi = inizi.map((da, i) => ({ da, a: i + 1 < inizi.length ? giornoPrima(inizi[i + 1]) : oggi })).reverse();
+
+  let html = `
+    <section class="cards">
+      <div class="card"><div class="card-tit">Deposito oggi</div><div class="card-val">${euro.format(saldoDep)}</div>
+        <div class="card-sub">di cui interessi ${euro.format(interessi)}</div></div>
+      <div class="card"><div class="card-tit">Banca papà</div><div class="card-val">${euro.format(bancaPapa)}</div>
+        <div class="card-sub">totale messo da parte</div></div>
+    </section>`;
+
+  if (!periodi.length) {
+    html += '<p class="vuoto">Nessuno stipendio trovato. Importa un estratto conto.</p>';
+  }
+
+  for (const p of periodi) {
+    const movs = movimenti.filter(m => m.conto === 'conto' && m.data >= p.da && m.data <= p.a);
+    let entrate = 0, spese = 0, senza = 0;
+    const speciali = new Map(); // id categoria speciale -> netto (entrate - uscite)
+    for (const m of movs) {
+      const c = principale(catPerId[m.categoriaId]);
+      const netto = m.entrata - m.uscita;
+      if (!c) senza += netto;
+      else if (c.gruppo === 'entrate') entrate += netto;
+      else if (c.gruppo === 'uscite') spese -= netto;
+      else speciali.set(c.id, (speciali.get(c.id) || 0) + netto);
+    }
+    const differenza = movs.reduce((s, m) => s + m.entrata - m.uscita, 0);
+    const saldoFine = ultimoSaldo(movs);
+
+    const riga = (nome, valore, colore, nota = '') => `
+      <li><span class="pallino" style="background:${colore}"></span>
+        <span class="nome">${esc(nome)}${nota ? `<small>${nota}</small>` : ''}</span>
+        <span class="${valore >= 0 ? 'piu' : 'meno'}">${valore >= 0 ? '+' : '−'}${euro.format(Math.abs(valore))}</span></li>`;
+
+    let righeSpeciali = '';
+    for (const [id, netto] of [...speciali].sort((a, b) => a[1] - b[1])) {
+      if (Math.abs(netto) < 0.005) continue;
+      const c = catPerId[id];
+      const nota = id === 'risparmio' ? (netto < 0 ? 'messi nel deposito' : 'ripresi dal deposito') : '';
+      righeSpeciali += riga(c.nome, netto, c.colore, nota);
+    }
+
+    html += `
+      <section class="periodo">
+        <header>
+          <h2>${dataBreve(p.da)} → ${p.a === oggi ? 'oggi' : dataBreve(p.a)}</h2>
+          <span class="${differenza >= 0 ? 'piu' : 'meno'}">${differenza >= 0 ? '+' : '−'}${euro.format(Math.abs(differenza))}</span>
+        </header>
+        <ul>
+          ${riga('Entrate', entrate, '#059669')}
+          ${riga('Spese', -spese, '#dc2626')}
+          ${righeSpeciali}
+          ${Math.abs(senza) >= 0.005 ? riga('Da categorizzare', senza, '#d1d5db') : ''}
+        </ul>
+        ${saldoFine != null ? `<div class="saldo-fine">Saldo conto a fine periodo: <b>${euro.format(saldoFine)}</b></div>` : ''}
+      </section>`;
+  }
+  $('#riepilogo').innerHTML = html;
+}
+
 // ================= Grafico spese =================
 async function mostraGrafico() {
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
@@ -465,5 +558,10 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// Service worker: installazione come app e funzionamento offline
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker non registrato', err));
+}
+
 // Avvio
-categorizzaSenzaCategoria().then(() => { vaiA('movimenti'); applicaFiltro(); });
+categorizzaSenzaCategoria().then(() => { vaiA('riepilogo'); applicaFiltro(); });
