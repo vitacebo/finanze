@@ -169,8 +169,15 @@ main { padding: 0 16px; }
 .riga-legenda .nome { flex: 1; }
 .riga-legenda .perc { font-size: 12px; color: var(--testo-3); width: 46px; text-align: right; }
 .riga-legenda .valore { font-weight: 600; width: 90px; text-align: right; }
-.freccia { width: 28px; height: 28px; margin: -8px -6px -8px -8px; display: grid; place-items: center; font-size: 13px; color: var(--testo-2); flex-shrink: 0; }
-.dettaglio { list-style: none; padding: 0 0 10px 34px; }
+.freccia {
+  width: 40px; height: 40px; flex-shrink: 0; margin: -4px 0;
+  display: grid; place-items: center; border: none; border-radius: 12px; background: var(--s2);
+}
+.freccia:active { background: var(--s3); }
+.freccia .chev { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.freccia.aperta .chev { transform: rotate(90deg); }
+.freccia-vuota { width: 40px; flex-shrink: 0; }
+.dettaglio { list-style: none; padding: 0 0 10px 70px; }
 .dettaglio li { display: flex; justify-content: space-between; font-size: 13px; color: var(--testo-2); padding: 4px 0; }
 
 /* ---------- Categorie ---------- */
@@ -303,3 +310,7 @@ main { padding: 0 16px; }
   font-size: 26px; font-weight: 500;
 }
 .tastierino button:active { background: var(--s3); }
+.riga-legenda { gap: 8px; }
+.riga-legenda .nome { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.riga-legenda .perc { width: 40px; }
+.riga-legenda .valore { width: auto; min-width: 78px; }

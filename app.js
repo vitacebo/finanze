@@ -563,22 +563,22 @@ async function mostraGrafico() {
           return `
           <li data-voce="${v.id}">
             <div class="riga-legenda">
-              <span class="freccia">${haSotto ? '▸' : ''}</span>
+              ${haSotto ? `<button class="freccia" aria-label="Sottocategorie"><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>` : '<span class="freccia-vuota"></span>'}
               <span class="pallino" style="background:${v.colore}"></span>
-              <span class="nome">${esc(v.nome)} ›</span>
+              <span class="nome">${esc(v.nome)}</span>
               <span class="perc">${(v.tot / totale * 100).toFixed(1)}%</span>
               <span class="valore">${euro.format(v.tot)}</span>
             </div>
             ${haSotto ? `
               <ul class="dettaglio nascosto">
                 ${[...v.sotto].sort((a, b) => b[1] - a[1]).map(([sid, val]) => `
-                  <li data-apri="${sid || v.id}"><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')} ›</span>
+                  <li data-apri="${sid || v.id}"><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')}</span>
                       <span>${euro.format(val)}</span></li>`).join('')}
               </ul>` : ''}
           </li>`;
         }).join('')}
       </ul>
-      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per vedere i suoi movimenti, la freccia per le sottocategorie.</p>
+      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
     </section>${andamento}`;
 
   $$('[data-voce]').forEach(li => li.querySelector('.riga-legenda').addEventListener('click', e => {
@@ -586,7 +586,7 @@ async function mostraGrafico() {
     // La freccia apre/chiude le sottocategorie, il resto della riga apre i movimenti
     if (d && e.target.closest('.freccia')) {
       d.classList.toggle('nascosto');
-      li.querySelector('.freccia').textContent = d.classList.contains('nascosto') ? '▸' : '▾';
+      li.querySelector('.freccia').classList.toggle('aperta', !d.classList.contains('nascosto'));
       return;
     }
     apriCategoria(li.dataset.voce);
