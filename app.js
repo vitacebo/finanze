@@ -528,8 +528,10 @@ async function mostraGrafico() {
       if (!m.uscita) continue;
       idPrinc = '_nessuna'; idSotto = null; valore = m.uscita;
     } else {
-      if (c.gruppo !== 'uscite') continue;
-      idPrinc = c.padre || c.id; idSotto = c.padre ? c.id : null;
+      // Spese + soldi messi in Banca e nel Conto risparmio
+      const princ = c.padre ? catPerId[c.padre] : c;
+      if (!princ || (princ.gruppo !== 'uscite' && !['banca-papa', 'risparmio'].includes(princ.id))) continue;
+      idPrinc = princ.id; idSotto = c.padre ? c.id : null;
       valore = m.uscita - m.entrata; // i rimborsi riducono la spesa
     }
     if (!fette.has(idPrinc)) fette.set(idPrinc, { tot: 0, sotto: new Map() });
@@ -578,7 +580,7 @@ async function mostraGrafico() {
           </li>`;
         }).join('')}
       </ul>
-      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
+      <p class="nota">Spese del conto, più i soldi messi in Banca e nel Conto risparmio (al netto di quelli ripresi). Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
     </section>${andamento}`;
 
   $$('[data-voce]').forEach(li => li.querySelector('.riga-legenda').addEventListener('click', e => {
@@ -649,7 +651,7 @@ function torta(voci, totale) {
   return `
     <svg viewBox="0 0 200 200" class="torta">
       ${pezzi}
-      <text x="100" y="94" text-anchor="middle" class="torta-label">Spese</text>
+      <text x="100" y="94" text-anchor="middle" class="torta-label">Uscite</text>
       <text x="100" y="114" text-anchor="middle" class="torta-totale">${euro.format(totale)}</text>
     </svg>`;
 }
