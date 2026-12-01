@@ -398,28 +398,34 @@ async function mostraGrafico() {
     <section class="card-grafico">
       ${torta(voci, totale)}
       <ul class="legenda">
-        ${voci.map(v => `
+        ${voci.map(v => {
+          const haSotto = v.sotto.size > 1 || (v.sotto.size === 1 && !v.sotto.has(null));
+          return `
           <li data-voce="${v.id}">
             <div class="riga-legenda">
+              <span class="freccia">${haSotto ? '▸' : ''}</span>
               <span class="pallino" style="background:${v.colore}"></span>
               <span class="nome">${esc(v.nome)}</span>
               <span class="perc">${(v.tot / totale * 100).toFixed(1)}%</span>
               <span class="valore">${euro.format(v.tot)}</span>
             </div>
-            ${v.sotto.size > 1 || (v.sotto.size === 1 && !v.sotto.has(null)) ? `
+            ${haSotto ? `
               <ul class="dettaglio nascosto">
                 ${[...v.sotto].sort((a, b) => b[1] - a[1]).map(([sid, val]) => `
                   <li><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')}</span>
                       <span>${euro.format(val)}</span></li>`).join('')}
               </ul>` : ''}
-          </li>`).join('')}
+          </li>`;
+        }).join('')}
       </ul>
       <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per le sottocategorie.</p>
     </section>`;
 
   $$('[data-voce]').forEach(li => li.addEventListener('click', () => {
     const d = li.querySelector('.dettaglio');
-    if (d) d.classList.toggle('nascosto');
+    if (!d) return;
+    d.classList.toggle('nascosto');
+    li.querySelector('.freccia').textContent = d.classList.contains('nascosto') ? '▸' : '▾';
   }));
 }
 
