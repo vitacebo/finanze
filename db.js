@@ -3,7 +3,7 @@
 import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria, nomeEsercente } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 7;
+const DB_VERSIONE = 8;
 let dbPromise = null;
 
 function apri() {
@@ -40,6 +40,14 @@ function apri() {
             cur.continue();
           };
         }
+      }
+      // Versione 8: "Banca papà" si chiama "Banca"
+      if (e.oldVersion >= 2 && e.oldVersion < 8) {
+        const r8 = tx.objectStore('categorie').get('banca-papa');
+        r8.onsuccess = () => {
+          const c = r8.result;
+          if (c && c.nome === 'Banca papà') tx.objectStore('categorie').put({ ...c, nome: 'Banca' });
+        };
       }
       // Versione 7: la sottocategoria "Delivery" si chiama "Deliveroo"
       if (e.oldVersion >= 2 && e.oldVersion < 7) {

@@ -28,7 +28,7 @@ export const CATEGORIE_INIZIALI = [
 
   // Speciali (non contano come spese normali)
   { id: 'persone', nome: 'Persone', gruppo: 'speciali', padre: null, colore: '#0891b2' },
-  { id: 'banca-papa', nome: 'Banca papà', gruppo: 'speciali', padre: null, colore: '#b45309' },
+  { id: 'banca-papa', nome: 'Banca', gruppo: 'speciali', padre: null, colore: '#b45309' },
   { id: 'risparmio', nome: 'Risparmio', gruppo: 'speciali', padre: null, colore: '#0d9488' },
   { id: 'investimenti', nome: 'Investimenti', gruppo: 'speciali', padre: null, colore: '#4f46e5' },
 ];

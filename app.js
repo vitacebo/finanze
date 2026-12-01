@@ -248,7 +248,7 @@ async function mostraLista() {
             <li ${m.sintetico ? '' : `data-mov="${esc(m.chiave)}"`}>
               ${avatar}
               <div class="sx">
-                <div class="descr">${esc(m.descrizione)}</div>
+                <div class="descr">${esc(mostraNome(m.descrizione))}</div>
                 <div class="sotto-riga">${cat} · ${+gg}/${+mm}${m.aMano ? ' · <span class="a-mano">a mano</span>' : ''}</div>
                 ${m.commento && m.commento !== m.descrizione ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
@@ -286,10 +286,10 @@ function opzioniCategorie(categorie, conVuota = true) {
 
 function apriModaleMovimento(m, categorie) {
   movInModifica = m;
-  $('#mov-descr').textContent = m.descrizione;
+  $('#mov-descr').textContent = mostraNome(m.descrizione);
   const importo = m.entrata || !m.uscita ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita);
   $('#mov-info').innerHTML = `
-    <div><b>${importo}</b> · ${m.data.split('-').reverse().join('/')} · ${m.conto === 'deposito' ? 'Deposito' : 'Conto'}</div>
+    <div><b>${importo}</b> · ${m.data.split('-').reverse().join('/')} · ${m.conto === 'deposito' ? 'Conto risparmio' : 'Conto'}</div>
     ${m.controparte ? `<div>${esc(m.controparte)}</div>` : ''}
     ${m.riferimento ? `<div>Rif: ${esc(m.riferimento)}</div>` : ''}`;
   $('#mov-categoria').innerHTML = opzioniCategorie(categorie);
@@ -419,9 +419,9 @@ async function mostraRiepilogo() {
 
   let html = `
     <section class="cards">
-      <div class="card"><div class="card-tit">Deposito oggi</div><div class="card-val">${euro.format(saldoDep)}</div>
+      <div class="card"><div class="card-tit">Conto risparmio</div><div class="card-val">${euro.format(saldoDep)}</div>
         <div class="card-sub">di cui interessi ${euro.format(interessi)}</div></div>
-      <div class="card"><div class="card-tit">Banca papà</div><div class="card-val">${euro.format(bancaPapa)}</div>
+      <div class="card"><div class="card-tit">Banca</div><div class="card-val">${euro.format(bancaPapa)}</div>
         <div class="card-sub">totale messo da parte</div></div>
     </section>`;
 
@@ -477,7 +477,7 @@ async function mostraRiepilogo() {
     for (const [id, netto] of [...speciali].sort((a, b) => a[1] - b[1])) {
       if (Math.abs(netto) < 0.005) continue;
       const c = catPerId[id];
-      const nota = id === 'risparmio' ? (netto < 0 ? 'messi nel deposito' : 'ripresi dal deposito') : '';
+      const nota = id === 'risparmio' ? (netto < 0 ? 'messi nel conto risparmio' : 'ripresi dal conto risparmio') : '';
       righeSpeciali += riga(c.nome, netto, c.colore, nota);
     }
 
@@ -886,6 +886,9 @@ $('#pin-rimuovi').addEventListener('click', async () => {
 });
 
 // ================= Utility =================
+// Nome mostrato: "Conto deposito senza vincoli" diventa "Conto risparmio" (i dati restano quelli del PDF)
+const mostraNome = d => d.replace(/conto deposito senza vincoli/gi, 'Conto risparmio').replace(/"Conto risparmio"/g, 'Conto risparmio');
+
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
