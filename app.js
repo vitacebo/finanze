@@ -558,7 +558,12 @@ async function mostraGrafico() {
 
   $('#grafico').innerHTML = `
     <section class="card-grafico">
-      ${torta(voci, totale)}
+      <div class="seg">
+        ${[['torta', 'Ciambella'], ['barre', 'Barre'], ['mappa', 'Mappa']].map(([t, n]) =>
+          `<button data-tipo="${t}" class="${tipoGrafico === t ? 'attivo' : ''}">${n}</button>`).join('')}
+      </div>
+      <div id="area-grafico">${disegnaGrafico(voci, totale)}</div>
+      <div id="info-sel" class="info-sel nascosto"></div>
       <ul class="legenda">
         ${voci.map(v => {
           const haSotto = v.sotto.size > 1 || (v.sotto.size === 1 && !v.sotto.has(null));
@@ -594,6 +599,98 @@ async function mostraGrafico() {
     apriCategoria(li.dataset.voce);
   }));
   $$('[data-apri]').forEach(el => el.addEventListener('click', () => apriCategoria(el.dataset.apri)));
+
+  // Cambio tipo di grafico
+  $$('.seg [data-tipo]').forEach(b => b.addEventListener('click', () => {
+    tipoGrafico = b.dataset.tipo;
+    try { localStorage.setItem('tipoGrafico', tipoGrafico); } catch { /* ignora */ }
+    $$('.seg [data-tipo]').forEach(x => x.classList.toggle('attivo', x === b));
+    $('#area-grafico').innerHTML = disegnaGrafico(voci, totale);
+    collegaSezioni(voci, totale);
+  }));
+  collegaSezioni(voci, totale);
+}
+
+// ---------- Tre tipi di grafico per le stesse voci ----------
+let tipoGrafico = 'torta';
+try { tipoGrafico = localStorage.getItem('tipoGrafico') || 'torta'; } catch { /* ignora */ }
+
+function disegnaGrafico(voci, totale) {
+  if (tipoGrafico === 'barre') return graficoBarre(voci, totale);
+  if (tipoGrafico === 'mappa') return graficoMappa(voci, totale);
+  return torta(voci, totale);
+}
+
+// Tocco su una sezione: evidenzia e mostra di che categoria si tratta
+function collegaSezioni(voci, totale) {
+  $$('#area-grafico [data-seg]').forEach(el => el.addEventListener('click', e => {
+    e.stopPropagation();
+    selezionaSezione(el.dataset.seg, voci, totale);
+  }));
+}
+
+function selezionaSezione(id, voci, totale) {
+  const v = voci.find(x => x.id === id);
+  if (!v) return;
+  $$('#area-grafico [data-seg]').forEach(el => el.classList.toggle('spento', el.dataset.seg !== id));
+  const perc = (v.tot / totale * 100).toFixed(1).replace('.', ',');
+  if (tipoGrafico === 'torta') {
+    $('#torta-label').textContent = v.nome.length > 18 ? v.nome.slice(0, 17) + '…' : v.nome;
+    $('#torta-totale').textContent = euro.format(v.tot);
+  }
+  const info = $('#info-sel');
+  info.innerHTML = `
+    <span class="pallino" style="background:${v.colore}"></span>
+    <div class="info-testo"><b>${esc(v.nome)}</b><small>${euro.format(v.tot)} · ${perc}% del totale</small></div>
+    <button id="info-apri">Movimenti</button>`;
+  info.classList.remove('nascosto');
+  $('#info-apri').onclick = () => apriCategoria(v.id);
+}
+
+// Barre orizzontali, dalla voce più grande
+function graficoBarre(voci, totale) {
+  const max = voci[0].tot;
+  const H = 26, W = 320;
+  const righe = voci.map((v, i) => {
+    const w = Math.max(3, v.tot / max * 160);
+    const y = i * H;
+    const nome = v.nome.length > 15 ? v.nome.slice(0, 14) + '…' : v.nome;
+    return `<g data-seg="${v.id}">
+      <rect x="0" y="${y}" width="${W}" height="${H}" fill="transparent"/>
+      <text x="0" y="${y + 17}" class="b-nome">${esc(nome)}</text>
+      <rect x="100" y="${y + 6}" width="${w}" height="14" rx="4" fill="${v.colore}"/>
+      <text x="${104 + w}" y="${y + 17}" class="b-val">${Math.round(v.tot)} €</text>
+    </g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${voci.length * H}" class="grafico-barre">${righe}</svg>`;
+}
+
+// Mappa ad aree (treemap): ogni rettangolo è grande quanto la sua spesa
+function graficoMappa(voci, totale) {
+  const W = 320, H = 240, rett = [];
+  const dividi = (lista, x, y, w, h) => {
+    if (!lista.length) return;
+    if (lista.length === 1) { rett.push({ v: lista[0], x, y, w, h }); return; }
+    const somma = lista.reduce((t, v) => t + v.tot, 0);
+    let acc = 0, k = 0;
+    while (k < lista.length - 1 && acc + lista[k].tot <= somma / 2) acc += lista[k++].tot;
+    if (k === 0) { acc = lista[0].tot; k = 1; }
+    const q = acc / somma;
+    if (w >= h) { dividi(lista.slice(0, k), x, y, w * q, h); dividi(lista.slice(k), x + w * q, y, w * (1 - q), h); }
+    else { dividi(lista.slice(0, k), x, y, w, h * q); dividi(lista.slice(k), x, y + h * q, w, h * (1 - q)); }
+  };
+  dividi(voci, 0, 0, W, H);
+  const blocchi = rett.map(({ v, x, y, w, h }) => {
+    const grande = w > 58 && h > 34;
+    const maxCar = Math.floor(w / 6.2);
+    const nome = v.nome.length > maxCar ? v.nome.slice(0, Math.max(maxCar - 1, 1)) + '…' : v.nome;
+    return `<g data-seg="${v.id}">
+      <rect x="${x + 1}" y="${y + 1}" width="${Math.max(w - 2, 0)}" height="${Math.max(h - 2, 0)}" rx="6" fill="${v.colore}"/>
+      ${grande ? `<text x="${x + 7}" y="${y + 17}" class="m-nome">${esc(nome)}</text>
+      <text x="${x + 7}" y="${y + 31}" class="m-val">${Math.round(v.tot / totale * 100)}%</text>` : ''}
+    </g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" class="grafico-mappa">${blocchi}</svg>`;
 }
 
 // Grafico a barre: spese per periodo di stipendio (ultimi 8)
@@ -639,20 +736,20 @@ function torta(voci, totale) {
   const pezzi = voci.map(v => {
     const quota = v.tot / totale;
     if (quota >= 0.9999) {
-      return `<circle cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none" stroke="${v.colore}" stroke-width="${R - r}"/>`;
+      return `<circle data-seg="${v.id}" cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none" stroke="${v.colore}" stroke-width="${R - r}"/>`;
     }
     const a0 = ang, a1 = ang + quota * 2 * Math.PI;
     ang = a1;
     const grande = a1 - a0 > Math.PI ? 1 : 0;
     const [x0, y0] = punto(a0, R), [x1, y1] = punto(a1, R);
     const [x2, y2] = punto(a1, r), [x3, y3] = punto(a0, r);
-    return `<path d="M${x0} ${y0} A${R} ${R} 0 ${grande} 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 ${grande} 0 ${x3} ${y3}Z" fill="${v.colore}" stroke-width="2"/>`;
+    return `<path data-seg="${v.id}" d="M${x0} ${y0} A${R} ${R} 0 ${grande} 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 ${grande} 0 ${x3} ${y3}Z" fill="${v.colore}" stroke-width="2"/>`;
   }).join('');
   return `
     <svg viewBox="0 0 200 200" class="torta">
       ${pezzi}
-      <text x="100" y="94" text-anchor="middle" class="torta-label">Uscite</text>
-      <text x="100" y="114" text-anchor="middle" class="torta-totale">${euro.format(totale)}</text>
+      <text x="100" y="94" text-anchor="middle" class="torta-label" id="torta-label">Uscite</text>
+      <text x="100" y="114" text-anchor="middle" class="torta-totale" id="torta-totale">${euro.format(totale)}</text>
     </svg>`;
 }
 

@@ -314,3 +314,22 @@ main { padding: 0 16px; }
 .riga-legenda .nome { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .riga-legenda .perc { width: 40px; }
 .riga-legenda .valore { width: auto; min-width: 78px; }
+
+/* ---------- Tipi di grafico ---------- */
+.seg { display: flex; gap: 4px; padding: 4px; background: var(--s2); border-radius: 12px; margin-bottom: 16px; }
+.seg button { flex: 1; padding: 8px; border: none; border-radius: 9px; background: none; font-size: 13px; font-weight: 600; color: var(--testo-2); }
+.seg button.attivo { background: var(--s3); color: var(--testo); }
+#area-grafico [data-seg] { cursor: pointer; transition: opacity .15s; }
+#area-grafico [data-seg].spento { opacity: .25; }
+.grafico-barre, .grafico-mappa { display: block; width: 100%; height: auto; margin-bottom: 14px; }
+.b-nome { font-size: 11px; fill: var(--testo-2); }
+.b-val { font-size: 11px; font-weight: 600; fill: var(--testo); }
+.m-nome { font-size: 11px; font-weight: 700; fill: #0b0b0c; }
+.m-val { font-size: 10px; fill: rgba(11,11,12,.75); }
+.info-sel {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 10px;
+  background: var(--s2); border-radius: 12px;
+}
+.info-sel .info-testo { flex: 1; min-width: 0; }
+.info-sel small { display: block; color: var(--testo-2); font-size: 12px; }
+.info-sel button { border: none; background: var(--accento); color: #0b0b0c; font-weight: 600; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
