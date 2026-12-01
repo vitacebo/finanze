@@ -367,3 +367,8 @@ main { padding: 0 16px; }
 @media (prefers-reduced-motion: reduce) {
   .pre-moneta, .pre-corpo, .pre-puntini span { animation: none; }
 }
+
+/* ---------- Entrate / Uscite ---------- */
+.seg-dir { margin: 0 0 12px; background: var(--s1); }
+.seg-dir button.attivo { background: var(--s3); }
+.seg-mov { margin: 0 16px 12px; background: var(--s1); }

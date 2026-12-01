@@ -16,12 +16,14 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio',
   'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GRUPPI = { entrate: 'Entrate', uscite: 'Uscite', speciali: 'Speciali' };
-const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie', regole: 'Regole' };
+const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafico', categorie: 'Categorie', regole: 'Regole' };
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
 let contoAttivo = 'conto';
 let testoRicerca = '';
+let filtroDir = 'tutti';        // movimenti: 'tutti' | 'entrate' | 'uscite'
+let direzioneGrafico = 'uscite'; // grafico: 'uscite' | 'entrate'
 let filtroCat = ''; // '' = tutte, '_nessuna' = da categorizzare, altrimenti id categoria
 let vistaAttiva = 'riepilogo';
 
@@ -144,11 +146,13 @@ $$('.tab').forEach(btn => {
 });
 
 $('#filtro-cat').addEventListener('change', e => { filtroCat = e.target.value; mostraLista(); });
+$$('#seg-dir [data-dir]').forEach(b => b.addEventListener('click', () => { filtroDir = b.dataset.dir; mostraLista(); }));
 $('#cerca').addEventListener('input', e => { testoRicerca = e.target.value.trim().toLowerCase(); mostraLista(); });
 
 // Apre la lista movimenti filtrata su una categoria (dal grafico)
 function apriCategoria(id) {
   filtroCat = id;
+  filtroDir = direzioneGrafico === 'entrate' ? 'entrate' : 'tutti';
   contoAttivo = 'conto';
   $$('.tab').forEach(b => b.classList.toggle('attiva', b.dataset.conto === 'conto'));
   vaiA('movimenti');
@@ -176,7 +180,9 @@ async function mostraLista() {
 
   const passaRicerca = m => !testoRicerca ||
     [m.descrizione, m.commento, m.controparte, m.riferimento].some(t => (t || '').toLowerCase().includes(testoRicerca));
-  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m) && passaCat(m) && passaRicerca(m));
+  const passaDir = m => filtroDir === 'tutti' || (filtroDir === 'entrate' ? m.entrata > 0 : m.uscita > 0);
+  $$('#seg-dir [data-dir]').forEach(b => b.classList.toggle('attivo', b.dataset.dir === filtroDir));
+  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m) && passaCat(m) && passaRicerca(m) && passaDir(m));
   const lista = $('#lista');
 
   // Riquadro con il totale della categoria scelta
@@ -519,12 +525,20 @@ async function mostraGrafico() {
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
 
   // Somma per categoria principale (e per sottocategoria)
+  const entrateMode = direzioneGrafico === 'entrate';
   const fette = new Map();
   for (const m of movimenti) {
     if (m.conto !== 'conto' || !nelPeriodo(m)) continue;
     const c = catPerId[m.categoriaId];
     let idPrinc, idSotto, valore;
-    if (!c) {
+    if (entrateMode) {
+      // Entrate: soldi ricevuti (i rimborsi delle spese restano nel grafico delle uscite)
+      if (!m.entrata) continue;
+      const princ = c && (c.padre ? catPerId[c.padre] : c);
+      if (princ && princ.gruppo === 'uscite') continue;
+      idPrinc = princ ? princ.id : '_nessuna'; idSotto = c && c.padre ? c.id : null;
+      valore = m.entrata;
+    } else if (!c) {
       if (!m.uscita) continue;
       idPrinc = '_nessuna'; idSotto = null; valore = m.uscita;
     } else {
@@ -551,12 +565,22 @@ async function mostraGrafico() {
   const totale = voci.reduce((s, v) => s + v.tot, 0);
 
   const andamento = graficoAndamento(movimenti, catPerId);
+  const selettore = `
+    <div class="seg seg-dir">
+      <button data-dirg="uscite" class="${entrateMode ? '' : 'attivo'}">Uscite</button>
+      <button data-dirg="entrate" class="${entrateMode ? 'attivo' : ''}">Entrate</button>
+    </div>`;
+  const collegaDirezione = () => $$('[data-dirg]').forEach(b => b.addEventListener('click', () => {
+    direzioneGrafico = b.dataset.dirg;
+    mostraGrafico();
+  }));
   if (!voci.length) {
-    $('#grafico').innerHTML = '<p class="vuoto">Nessuna spesa in questo periodo.</p>' + andamento;
+    $('#grafico').innerHTML = selettore + `<p class="vuoto">Nessuna ${entrateMode ? 'entrata' : 'spesa'} in questo periodo.</p>` + andamento;
+    collegaDirezione();
     return;
   }
 
-  $('#grafico').innerHTML = `
+  $('#grafico').innerHTML = selettore + `
     <section class="card-grafico">
       <div class="seg">
         ${[['torta', 'Ciambella'], ['barre', 'Barre'], ['mappa', 'Mappa']].map(([t, n]) =>
@@ -585,9 +609,12 @@ async function mostraGrafico() {
           </li>`;
         }).join('')}
       </ul>
-      <p class="nota">Spese del conto, più i soldi messi in Banca e nel Conto risparmio (al netto di quelli ripresi). Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
+      <p class="nota">${entrateMode
+        ? 'Soldi entrati nel conto: stipendio, Deliveroo, persone, soldi ripresi dal Conto risparmio…'
+        : 'Spese del conto, più i soldi messi in Banca e nel Conto risparmio (al netto di quelli ripresi).'} Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
     </section>${andamento}`;
 
+  collegaDirezione();
   $$('[data-voce]').forEach(li => li.querySelector('.riga-legenda').addEventListener('click', e => {
     const d = li.querySelector('.dettaglio');
     // La freccia apre/chiude le sottocategorie, il resto della riga apre i movimenti
@@ -701,8 +728,10 @@ function graficoAndamento(movimenti, catPerId) {
     .filter(m => m.conto === 'conto' && m.data >= p.da && m.data <= p.a)
     .reduce((t, m) => {
       const c = catPerId[m.categoriaId];
+      const g = c && (c.padre ? catPerId[c.padre] : c)?.gruppo;
+      if (direzioneGrafico === 'entrate') return g === 'uscite' ? t : t + m.entrata;
       if (!c) return t + m.uscita;
-      return c.gruppo === 'uscite' ? t + m.uscita - m.entrata : t;
+      return g === 'uscite' ? t + m.uscita - m.entrata : t;
     }, 0));
   const max = Math.max(...valori, 1);
   const media = valori.reduce((a, b) => a + b, 0) / valori.length;
@@ -719,7 +748,7 @@ function graficoAndamento(movimenti, catPerId) {
   const yMedia = base - media / max * alto;
   return `
     <section class="card-andamento">
-      <h3>Andamento spese</h3>
+      <h3>Andamento ${direzioneGrafico === 'entrate' ? 'entrate' : 'spese'}</h3>
       <div class="sub">Per periodo di stipendio · media ${euro.format(media)} (linea tratteggiata)</div>
       <svg viewBox="0 0 ${W} ${H}" class="barre">
         ${barre}
@@ -748,7 +777,7 @@ function torta(voci, totale) {
   return `
     <svg viewBox="0 0 200 200" class="torta">
       ${pezzi}
-      <text x="100" y="94" text-anchor="middle" class="torta-label" id="torta-label">Uscite</text>
+      <text x="100" y="94" text-anchor="middle" class="torta-label" id="torta-label">${direzioneGrafico === 'entrate' ? 'Entrate' : 'Uscite'}</text>
       <text x="100" y="114" text-anchor="middle" class="torta-totale" id="torta-totale">${euro.format(totale)}</text>
     </svg>`;
 }

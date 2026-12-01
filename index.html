@@ -47,7 +47,7 @@
       <div class="menu-titolo"><img src="icons/icon-192.png" alt="">Finanza</div>
       <button class="menu-voce" data-vista="riepilogo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Riepilogo</button>
       <button class="menu-voce" data-vista="movimenti"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>Movimenti</button>
-      <button class="menu-voce" data-vista="grafico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.6A9 9 0 0 1 20.4 9H15z"/></svg>Grafico spese</button>
+      <button class="menu-voce" data-vista="grafico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.6A9 9 0 0 1 20.4 9H15z"/></svg>Grafico</button>
       <button class="menu-voce" data-vista="categorie"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Categorie</button>
       <button class="menu-voce" data-vista="regole"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10"/><path d="m15 11 2 2 4-4"/></svg>Regole</button>
       <div class="menu-sezione">Azioni</div>
@@ -98,6 +98,11 @@
       <button class="tab attiva" data-conto="conto">Conto</button>
       <button class="tab" data-conto="deposito">Conto risparmio</button>
     </nav>
+    <div class="seg seg-mov" id="seg-dir">
+      <button data-dir="tutti" class="attivo">Tutti</button>
+      <button data-dir="entrate">Entrate</button>
+      <button data-dir="uscite">Uscite</button>
+    </div>
     <div class="filtro-cat">
       <input type="search" id="cerca" placeholder="Cerca nei movimenti e nei commenti…" aria-label="Cerca">
       <select id="filtro-cat" aria-label="Categoria"></select>

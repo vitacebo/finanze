@@ -4,33 +4,33 @@
 // I sottogruppi hanno "padre" = id della categoria principale
 export const CATEGORIE_INIZIALI = [
   // Entrate
-  { id: 'stipendio', nome: 'Stipendio', gruppo: 'entrate', padre: null, colore: '#059669' },
-  { id: 'deliveroo-rider', nome: 'Deliveroo rider', gruppo: 'entrate', padre: null, colore: '#00ccbc' },
-  { id: 'satispay', nome: 'Satispay', gruppo: 'entrate', padre: null, colore: '#ef4136' },
+  { id: 'stipendio', nome: 'Stipendio', gruppo: 'entrate', padre: null, colore: '#22c55e' },
+  { id: 'deliveroo-rider', nome: 'Deliveroo rider', gruppo: 'entrate', padre: null, colore: '#22d3ee' },
+  { id: 'satispay', nome: 'Satispay', gruppo: 'entrate', padre: null, colore: '#e879f9' },
 
   // Uscite
-  { id: 'spesa', nome: 'Spesa', gruppo: 'uscite', padre: null, colore: '#16a34a' },
+  { id: 'spesa', nome: 'Spesa', gruppo: 'uscite', padre: null, colore: '#a3e635' },
   { id: 'ristoranti-bar', nome: 'Ristoranti e bar', gruppo: 'uscite', padre: null, colore: '#f97316' },
-  { id: 'ristoranti', nome: 'Ristoranti', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#f97316' },
-  { id: 'bar', nome: 'Bar', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fb923c' },
-  { id: 'delivery', nome: 'Deliveroo', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fdba74' },
-  { id: 'tabaccheria', nome: 'Tabaccheria', gruppo: 'uscite', padre: null, colore: '#78716c' },
+  { id: 'ristoranti', nome: 'Ristoranti', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fda4af' },
+  { id: 'bar', nome: 'Bar', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fed7aa' },
+  { id: 'delivery', nome: 'Deliveroo', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#5eead4' },
+  { id: 'tabaccheria', nome: 'Tabaccheria', gruppo: 'uscite', padre: null, colore: '#9ca3af' },
   { id: 'sigarette', nome: 'Sigarette', gruppo: 'uscite', padre: 'tabaccheria', colore: '#78716c' },
-  { id: 'ricariche', nome: 'Ricariche', gruppo: 'uscite', padre: 'tabaccheria', colore: '#a8a29e' },
-  { id: 'trasporti', nome: 'Trasporti', gruppo: 'uscite', padre: null, colore: '#2563eb' },
-  { id: 'autostrada', nome: 'Autostrada', gruppo: 'uscite', padre: 'trasporti', colore: '#2563eb' },
-  { id: 'treni', nome: 'Treni', gruppo: 'uscite', padre: 'trasporti', colore: '#60a5fa' },
-  { id: 'shopping', nome: 'Shopping', gruppo: 'uscite', padre: null, colore: '#db2777' },
-  { id: 'abbonamenti', nome: 'Abbonamenti', gruppo: 'uscite', padre: null, colore: '#7c3aed' },
-  { id: 'svago', nome: 'Svago', gruppo: 'uscite', padre: null, colore: '#eab308' },
-  { id: 'tasse', nome: 'Tasse e bollettini', gruppo: 'uscite', padre: null, colore: '#475569' },
-  { id: 'altro', nome: 'Altro', gruppo: 'uscite', padre: null, colore: '#9ca3af' },
+  { id: 'ricariche', nome: 'Ricariche', gruppo: 'uscite', padre: 'tabaccheria', colore: '#cbd5e1' },
+  { id: 'trasporti', nome: 'Trasporti', gruppo: 'uscite', padre: null, colore: '#3b82f6' },
+  { id: 'autostrada', nome: 'Autostrada', gruppo: 'uscite', padre: 'trasporti', colore: '#60a5fa' },
+  { id: 'treni', nome: 'Treni', gruppo: 'uscite', padre: 'trasporti', colore: '#0ea5e9' },
+  { id: 'shopping', nome: 'Shopping', gruppo: 'uscite', padre: null, colore: '#ef4444' },
+  { id: 'abbonamenti', nome: 'Abbonamenti', gruppo: 'uscite', padre: null, colore: '#a855f7' },
+  { id: 'svago', nome: 'Svago', gruppo: 'uscite', padre: null, colore: '#facc15' },
+  { id: 'tasse', nome: 'Tasse e bollettini', gruppo: 'uscite', padre: null, colore: '#a16207' },
+  { id: 'altro', nome: 'Altro', gruppo: 'uscite', padre: null, colore: '#e5e7eb' },
 
   // Speciali (non contano come spese normali)
-  { id: 'persone', nome: 'Persone', gruppo: 'speciali', padre: null, colore: '#0891b2' },
-  { id: 'banca-papa', nome: 'Banca', gruppo: 'speciali', padre: null, colore: '#b45309' },
-  { id: 'risparmio', nome: 'Risparmio', gruppo: 'speciali', padre: null, colore: '#0d9488' },
-  { id: 'investimenti', nome: 'Investimenti', gruppo: 'speciali', padre: null, colore: '#4f46e5' },
+  { id: 'persone', nome: 'Persone', gruppo: 'speciali', padre: null, colore: '#14b8a6' },
+  { id: 'banca-papa', nome: 'Banca', gruppo: 'speciali', padre: null, colore: '#d4a017' },
+  { id: 'risparmio', nome: 'Risparmio', gruppo: 'speciali', padre: null, colore: '#6ee7b7' },
+  { id: 'investimenti', nome: 'Investimenti', gruppo: 'speciali', padre: null, colore: '#818cf8' },
 ];
 
 // Regole: la prima che corrisponde vince (ordine = priorità).
@@ -127,7 +127,7 @@ const BAR_TABACCHI = ['bar tom', 'de faule', 'bar le vele'];
 export const AGGIUNTE = {
   3: {
     categorie: [
-      { id: 'salute', nome: 'Salute', gruppo: 'uscite', padre: null, colore: '#e11d48' },
+      { id: 'salute', nome: 'Salute', gruppo: 'uscite', padre: null, colore: '#f472b6' },
     ],
     regole: [
       r('salute', 'farmacia'),
@@ -136,7 +136,7 @@ export const AGGIUNTE = {
   },
   4: {
     categorie: [
-      { id: 'carburante', nome: 'Carburante', gruppo: 'uscite', padre: 'trasporti', colore: '#1d4ed8' },
+      { id: 'carburante', nome: 'Carburante', gruppo: 'uscite', padre: 'trasporti', colore: '#a5b4fc' },
     ],
     // movimenti di queste categorie vengono ricalcolati con le regole nuove (tranne quelli cambiati a mano)
     ricategorizza: ['tabaccheria', 'bar'],
@@ -191,3 +191,32 @@ export function nomeEsercente(m) {
   }
   return n;
 }
+
+// Colori il più diversi possibile tra loro (aggiornamento versione 9)
+export const COLORI_V9 = {
+  'stipendio': '#22c55e',
+  'deliveroo-rider': '#22d3ee',
+  'satispay': '#e879f9',
+  'spesa': '#a3e635',
+  'ristoranti-bar': '#f97316',
+  'ristoranti': '#fda4af',
+  'bar': '#fed7aa',
+  'delivery': '#5eead4',
+  'tabaccheria': '#9ca3af',
+  'sigarette': '#78716c',
+  'ricariche': '#cbd5e1',
+  'trasporti': '#3b82f6',
+  'autostrada': '#60a5fa',
+  'treni': '#0ea5e9',
+  'carburante': '#a5b4fc',
+  'shopping': '#ef4444',
+  'abbonamenti': '#a855f7',
+  'svago': '#facc15',
+  'tasse': '#a16207',
+  'altro': '#e5e7eb',
+  'salute': '#f472b6',
+  'persone': '#14b8a6',
+  'banca-papa': '#d4a017',
+  'risparmio': '#6ee7b7',
+  'investimenti': '#818cf8'
+};
