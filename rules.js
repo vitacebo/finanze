@@ -13,7 +13,7 @@ export const CATEGORIE_INIZIALI = [
   { id: 'ristoranti-bar', nome: 'Ristoranti e bar', gruppo: 'uscite', padre: null, colore: '#f97316' },
   { id: 'ristoranti', nome: 'Ristoranti', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#f97316' },
   { id: 'bar', nome: 'Bar', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fb923c' },
-  { id: 'delivery', nome: 'Delivery', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fdba74' },
+  { id: 'delivery', nome: 'Deliveroo', gruppo: 'uscite', padre: 'ristoranti-bar', colore: '#fdba74' },
   { id: 'tabaccheria', nome: 'Tabaccheria', gruppo: 'uscite', padre: null, colore: '#78716c' },
   { id: 'sigarette', nome: 'Sigarette', gruppo: 'uscite', padre: 'tabaccheria', colore: '#78716c' },
   { id: 'ricariche', nome: 'Ricariche', gruppo: 'uscite', padre: 'tabaccheria', colore: '#a8a29e' },

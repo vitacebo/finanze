@@ -3,7 +3,7 @@
 import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria, nomeEsercente } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 6;
+const DB_VERSIONE = 7;
 let dbPromise = null;
 
 function apri() {
@@ -40,6 +40,14 @@ function apri() {
             cur.continue();
           };
         }
+      }
+      // Versione 7: la sottocategoria "Delivery" si chiama "Deliveroo"
+      if (e.oldVersion >= 2 && e.oldVersion < 7) {
+        const r7 = tx.objectStore('categorie').get('delivery');
+        r7.onsuccess = () => {
+          const c = r7.result;
+          if (c && c.nome === 'Delivery') tx.objectStore('categorie').put({ ...c, nome: 'Deliveroo' });
+        };
       }
       // Versione 6: commento automatico con il nome dell'esercente sui movimenti già salvati
       if (e.oldVersion < 6 && db.objectStoreNames.contains('movimenti')) {
