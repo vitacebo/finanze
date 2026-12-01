@@ -30,8 +30,12 @@ function vaiA(vista) {
   $$('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
   $('#titolo').textContent = TITOLI[vista];
   $('#filtro').classList.toggle('nascosto', vista === 'categorie' || vista === 'riepilogo');
-  aggiorna();
+  applicaFiltro();
 }
+
+// Evita che un disegno vecchio (più lento) sovrascriva quello nuovo
+const versioni = {};
+const nuovoDisegno = nome => { const v = (versioni[nome] || 0) + 1; versioni[nome] = v; return () => versioni[nome] === v; };
 
 function aggiorna() {
   if (vistaAttiva === 'riepilogo') mostraRiepilogo();
@@ -50,7 +54,7 @@ $('#riapplica').addEventListener('click', async () => {
   chiudiMenu();
   const n = await categorizzaSenzaCategoria();
   mostraEsito([`🔄 ${n} movimenti categorizzati`]);
-  aggiorna();
+  applicaFiltro();
 });
 
 function mostraEsito(righe) {
@@ -99,7 +103,9 @@ async function calcolaPreset(preset) {
     case 'mese-scorso': return { da: iso(new Date(y, m - 1, 1)), a: iso(new Date(y, m, 0)) };
     case 'anno': return { da: `${y}-01-01`, a: iso(oggi) };
     case 'stipendio': {
-      const stip = (await tuttiMovimenti()).filter(x => x.categoriaId === 'stipendio').map(x => x.data).sort();
+      const cats = await tutteCategorie();
+      const idStip = cats.filter(c => c.id === 'stipendio' || c.padre === 'stipendio').map(c => c.id);
+      const stip = (await tuttiMovimenti()).filter(x => idStip.includes(x.categoriaId)).map(x => x.data).sort();
       return { da: stip.length ? stip[stip.length - 1] : '', a: iso(oggi) };
     }
     case 'tutto': return { da: '', a: '' };
@@ -135,7 +141,9 @@ $$('.tab').forEach(btn => {
 const eInteresse = m => m.conto === 'deposito' && m.descrizione.startsWith('Interessi netti');
 
 async function mostraLista() {
+  const attuale = nuovoDisegno('lista');
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
+  if (!attuale()) return;
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
   const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m));
   const lista = $('#lista');
@@ -178,8 +186,8 @@ async function mostraLista() {
         <header>
           <h2>${nomeMese}</h2>
           <div class="totali">
-            <span class="piu">+${euro.format(entrate)}</span>
-            <span class="meno">−${euro.format(uscite)}</span>
+            ${entrate ? `<span class="piu">+${euro.format(entrate)}</span>` : ''}
+            ${uscite ? `<span class="meno">−${euro.format(uscite)}</span>` : ''}
           </div>
         </header>
         <ul>
@@ -198,8 +206,8 @@ async function mostraLista() {
                 <div class="sotto-riga">${cat} · ${+gg}/${+mm}</div>
                 ${m.commento ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
-              <div class="importo ${m.entrata ? 'piu' : 'meno'}">
-                ${m.entrata ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita)}
+              <div class="importo ${m.entrata || !m.uscita ? 'piu' : 'meno'}">
+                ${m.entrata || !m.uscita ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita)}
               </div>
             </li>`;
           }).join('')}
@@ -233,7 +241,7 @@ function opzioniCategorie(categorie, selezionata) {
 function apriModaleMovimento(m, categorie) {
   movInModifica = m;
   $('#mov-descr').textContent = m.descrizione;
-  const importo = m.entrata ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita);
+  const importo = m.entrata || !m.uscita ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita);
   $('#mov-info').innerHTML = `
     <div><b>${importo}</b> · ${m.data.split('-').reverse().join('/')} · ${m.conto === 'deposito' ? 'Deposito' : 'Conto'}</div>
     ${m.controparte ? `<div>${esc(m.controparte)}</div>` : ''}
@@ -276,12 +284,15 @@ function ultimoSaldo(lista) {
   const ultimoGiorno = lista.reduce((d, m) => (m.data > d ? m.data : d), '');
   const delGiorno = lista.filter(m => m.data === ultimoGiorno && m.saldo != null);
   const prima = m => Math.round((m.saldo + m.uscita - m.entrata) * 100);
+  if (!delGiorno.length) return null;
   const fine = delGiorno.find(m => !delGiorno.some(x => x !== m && prima(x) === Math.round(m.saldo * 100)));
   return (fine || delGiorno[delGiorno.length - 1]).saldo;
 }
 
 async function mostraRiepilogo() {
+  const attuale = nuovoDisegno('riepilogo');
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
+  if (!attuale()) return;
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
   const principale = c => (c && c.padre ? catPerId[c.padre] : c);
 
@@ -289,7 +300,7 @@ async function mostraRiepilogo() {
   const dep = movimenti.filter(m => m.conto === 'deposito');
   const saldoDep = ultimoSaldo(dep) || 0;
   const interessi = dep.filter(eInteresse).reduce((s, m) => s + m.entrata - m.uscita, 0);
-  const bancaPapa = movimenti.filter(m => m.conto === 'conto' && m.categoriaId === 'banca-papa')
+  const bancaPapa = movimenti.filter(m => m.conto === 'conto' && principale(catPerId[m.categoriaId])?.id === 'banca-papa')
     .reduce((s, m) => s + m.uscita - m.entrata, 0);
 
   // --- Periodi: da uno stipendio al giorno prima del successivo ---
@@ -375,7 +386,9 @@ async function mostraRiepilogo() {
 
 // ================= Grafico spese =================
 async function mostraGrafico() {
+  const attuale = nuovoDisegno('grafico');
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
+  if (!attuale()) return;
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
 
   // Somma per categoria principale (e per sottocategoria)
@@ -475,7 +488,9 @@ function torta(voci, totale) {
 
 // ================= Categorie =================
 async function mostraCategorie() {
+  const attuale = nuovoDisegno('categorie');
   const [categorie, movimenti] = await Promise.all([tutteCategorie(), tuttiMovimenti()]);
+  if (!attuale()) return;
   const conteggio = {};
   movimenti.forEach(m => { if (m.categoriaId) conteggio[m.categoriaId] = (conteggio[m.categoriaId] || 0) + 1; });
   const senza = movimenti.filter(m => !m.categoriaId).length;
@@ -589,4 +604,6 @@ if ('serviceWorker' in navigator) {
 }
 
 // Avvio
-categorizzaSenzaCategoria().then(() => { vaiA('riepilogo'); applicaFiltro(); });
+categorizzaSenzaCategoria()
+  .catch(err => { console.error(err); mostraEsito(['⚠️ ' + (err?.message || 'Errore nel database')]); })
+  .finally(() => vaiA('riepilogo'));

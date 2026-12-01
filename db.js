@@ -42,8 +42,14 @@ function apri() {
         }
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Se un'altra finestra aggiorna il database, questa si chiude e ricarica
+      db.onversionchange = () => { db.close(); location.reload(); };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("Chiudi le altre finestre dell'app e riaprila per completare l'aggiornamento."));
   });
   return dbPromise;
 }
@@ -77,7 +83,7 @@ export const tuttiMovimenti = () => tutti('movimenti', 'data');
 
 // Salva i movimenti nuovi (con categoria automatica) e scarta quelli già presenti
 export async function salvaMovimenti(lista) {
-  const regole = await tutteRegole();
+  const regole = await regoleValide();
   return inTransazione('movimenti', tx => {
     const store = tx.objectStore('movimenti');
     const conteggio = { nuovi: 0, doppioni: 0 };
@@ -92,7 +98,7 @@ export async function salvaMovimenti(lista) {
 
 // Applica le regole ai movimenti che non hanno ancora una categoria
 export async function categorizzaSenzaCategoria() {
-  const regole = await tutteRegole();
+  const regole = await regoleValide();
   const movs = (await tuttiMovimenti()).filter(m => !m.categoriaId && !m.manuale);
   let n = 0;
   await inTransazione('movimenti', tx => {
@@ -152,6 +158,12 @@ export async function aggiornaMovimento(m) {
 
 export const tutteRegole = async () =>
   (await tutti('regole')).sort((a, b) => a.ordine - b.ordine);
+
+// Regole utilizzabili: solo quelle che puntano a categorie che esistono ancora
+async function regoleValide() {
+  const ids = new Set((await tutteCategorie()).map(c => c.id));
+  return (await tutteRegole()).filter(r => ids.has(r.categoria));
+}
 
 // Nuova regola creata dall'utente: ha priorità su quelle esistenti.
 // Applica subito la categoria agli altri movimenti con la stessa descrizione
