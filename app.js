@@ -536,6 +536,7 @@ async function mostraGrafico() {
       if (!m.entrata) continue;
       const princ = c && (c.padre ? catPerId[c.padre] : c);
       if (princ && princ.gruppo === 'uscite') continue;
+      if (princ && princ.id === 'risparmio') continue; // spostamenti dal Conto risparmio: non sono entrate vere
       idPrinc = princ ? princ.id : '_nessuna'; idSotto = c && c.padre ? c.id : null;
       valore = m.entrata;
     } else if (!c) {
@@ -610,7 +611,7 @@ async function mostraGrafico() {
         }).join('')}
       </ul>
       <p class="nota">${entrateMode
-        ? 'Soldi entrati nel conto: stipendio, Deliveroo, persone, soldi ripresi dal Conto risparmio…'
+        ? 'Soldi entrati nel conto: stipendio, Deliveroo, persone… Gli spostamenti dal Conto risparmio non contano: sono soldi tuoi che tornano indietro.'
         : 'Spese del conto, più i soldi messi in Banca e nel Conto risparmio (al netto di quelli ripresi).'} Tocca una voce per vedere i suoi movimenti, il tasto a sinistra per le sottocategorie.</p>
     </section>${andamento}`;
 
@@ -729,7 +730,8 @@ function graficoAndamento(movimenti, catPerId) {
     .reduce((t, m) => {
       const c = catPerId[m.categoriaId];
       const g = c && (c.padre ? catPerId[c.padre] : c)?.gruppo;
-      if (direzioneGrafico === 'entrate') return g === 'uscite' ? t : t + m.entrata;
+      const princId = c && (c.padre ? c.padre : c.id);
+      if (direzioneGrafico === 'entrate') return g === 'uscite' || princId === 'risparmio' ? t : t + m.entrata;
       if (!c) return t + m.uscita;
       return g === 'uscite' ? t + m.uscita - m.entrata : t;
     }, 0));
