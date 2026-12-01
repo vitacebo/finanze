@@ -175,3 +175,19 @@ export const AGGIUNTE = {
     ],
   },
 };
+
+// Nome pulito dell'esercente o della persona, usato come commento automatico.
+// Esempi: "McDonald's" → "McDonald's", "Pagamento a favore di ALESSANDRO COSCIUG" → "Alessandro Cosciug"
+export function nomeEsercente(m) {
+  if (m.conto === 'deposito' || /conto deposito/i.test(m.descrizione)) return '';
+  // Bonifici Revolut verso persone: il nome vero è nella controparte
+  const base = /^revolut bank/i.test(m.descrizione) && m.controparte ? m.controparte.split(',')[0] : m.descrizione;
+  let n = base
+    .replace(/^(pagamento a favore di|pagamento da parte di|pagamento da|to|from)\s+/i, '')
+    .replace(/\s+(tasso revolut|costo:).*$/i, '')
+    .trim();
+  if (n && n === n.toUpperCase()) {
+    n = n.toLowerCase().replace(/(^|[\s'-])\S/g, c => c.toUpperCase());
+  }
+  return n;
+}

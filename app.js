@@ -19,6 +19,7 @@ const TITOLI = { riepilogo: 'Riepilogo', movimenti: 'Movimenti', grafico: 'Grafi
 const $ = sel => document.querySelector(sel);
 const $$ = sel => document.querySelectorAll(sel);
 let contoAttivo = 'conto';
+let filtroCat = ''; // '' = tutte, '_nessuna' = da categorizzare, altrimenti id categoria
 let vistaAttiva = 'riepilogo';
 
 // ================= Navigazione e menu =================
@@ -138,6 +139,17 @@ $$('.tab').forEach(btn => {
   });
 });
 
+$('#filtro-cat').addEventListener('change', e => { filtroCat = e.target.value; mostraLista(); });
+
+// Apre la lista movimenti filtrata su una categoria (dal grafico)
+function apriCategoria(id) {
+  filtroCat = id;
+  contoAttivo = 'conto';
+  $$('.tab').forEach(b => b.classList.toggle('attiva', b.dataset.conto === 'conto'));
+  vaiA('movimenti');
+  window.scrollTo(0, 0);
+}
+
 const eInteresse = m => m.conto === 'deposito' && m.descrizione.startsWith('Interessi netti');
 
 async function mostraLista() {
@@ -145,8 +157,35 @@ async function mostraLista() {
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
   if (!attuale()) return;
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
-  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m));
+
+  // Filtro per categoria (con le sue sottocategorie)
+  if (filtroCat && filtroCat !== '_nessuna' && !catPerId[filtroCat]) filtroCat = '';
+  const sel = $('#filtro-cat');
+  sel.innerHTML = '<option value="">Tutte le categorie</option><option value="_nessuna">Da categorizzare</option>'
+    + opzioniCategorie(categorie, false);
+  sel.value = filtroCat;
+  sel.classList.toggle('attivo', !!filtroCat);
+  const idsCat = filtroCat && filtroCat !== '_nessuna'
+    ? [filtroCat, ...categorie.filter(c => c.padre === filtroCat).map(c => c.id)] : null;
+  const passaCat = m => !filtroCat || (filtroCat === '_nessuna' ? !catPerId[m.categoriaId] : idsCat.includes(m.categoriaId));
+
+  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m) && passaCat(m));
   const lista = $('#lista');
+
+  // Riquadro con il totale della categoria scelta
+  const riass = $('#riassunto-cat');
+  if (filtroCat) {
+    const netto = tutti.reduce((t, m) => t + m.entrata - m.uscita, 0);
+    const nome = filtroCat === '_nessuna' ? 'Da categorizzare' : catPerId[filtroCat].nome;
+    riass.innerHTML = `<div>${esc(nome)} · ${tutti.length} movimenti<br>
+      <b class="${netto >= 0 ? 'piu' : 'meno'}">${netto >= 0 ? '+' : '−'}${euro.format(Math.abs(netto))}</b></div>
+      <button id="togli-filtro-cat">✕ Tutte</button>`;
+    riass.classList.remove('nascosto');
+    $('#togli-filtro-cat').onclick = () => { filtroCat = ''; mostraLista(); };
+  } else {
+    riass.classList.add('nascosto');
+  }
+
   if (!tutti.length) {
     lista.innerHTML = '<p class="vuoto">Nessun movimento in questo periodo.</p>';
     return;
@@ -204,7 +243,7 @@ async function mostraLista() {
               <div class="sx">
                 <div class="descr">${esc(m.descrizione)}</div>
                 <div class="sotto-riga">${cat} · ${+gg}/${+mm}</div>
-                ${m.commento ? `<div class="commento">${esc(m.commento)}</div>` : ''}
+                ${m.commento && m.commento !== m.descrizione ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
               <div class="importo ${m.entrata || !m.uscita ? 'piu' : 'meno'}">
                 ${m.entrata || !m.uscita ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita)}
@@ -223,8 +262,8 @@ async function mostraLista() {
 // ---------- Modale movimento ----------
 let movInModifica = null;
 
-function opzioniCategorie(categorie, selezionata) {
-  let html = `<option value="">Da categorizzare</option>`;
+function opzioniCategorie(categorie, conVuota = true) {
+  let html = conVuota ? `<option value="">Da categorizzare</option>` : '';
   for (const [g, titolo] of Object.entries(GRUPPI)) {
     html += `<optgroup label="${titolo}">`;
     for (const p of categorie.filter(c => !c.padre && c.gruppo === g)) {
@@ -437,28 +476,33 @@ async function mostraGrafico() {
             <div class="riga-legenda">
               <span class="freccia">${haSotto ? '▸' : ''}</span>
               <span class="pallino" style="background:${v.colore}"></span>
-              <span class="nome">${esc(v.nome)}</span>
+              <span class="nome">${esc(v.nome)} ›</span>
               <span class="perc">${(v.tot / totale * 100).toFixed(1)}%</span>
               <span class="valore">${euro.format(v.tot)}</span>
             </div>
             ${haSotto ? `
               <ul class="dettaglio nascosto">
                 ${[...v.sotto].sort((a, b) => b[1] - a[1]).map(([sid, val]) => `
-                  <li><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')}</span>
+                  <li data-apri="${sid || v.id}"><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')} ›</span>
                       <span>${euro.format(val)}</span></li>`).join('')}
               </ul>` : ''}
           </li>`;
         }).join('')}
       </ul>
-      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per le sottocategorie.</p>
+      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per vedere i suoi movimenti, la freccia per le sottocategorie.</p>
     </section>`;
 
-  $$('[data-voce]').forEach(li => li.addEventListener('click', () => {
+  $$('[data-voce]').forEach(li => li.querySelector('.riga-legenda').addEventListener('click', e => {
     const d = li.querySelector('.dettaglio');
-    if (!d) return;
-    d.classList.toggle('nascosto');
-    li.querySelector('.freccia').textContent = d.classList.contains('nascosto') ? '▸' : '▾';
+    // La freccia apre/chiude le sottocategorie, il resto della riga apre i movimenti
+    if (d && e.target.closest('.freccia')) {
+      d.classList.toggle('nascosto');
+      li.querySelector('.freccia').textContent = d.classList.contains('nascosto') ? '▸' : '▾';
+      return;
+    }
+    apriCategoria(li.dataset.voce);
   }));
+  $$('[data-apri]').forEach(el => el.addEventListener('click', () => apriCategoria(el.dataset.apri)));
 }
 
 // Disegna una torta (ciambella) in SVG

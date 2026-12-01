@@ -1,9 +1,9 @@
 // db.js — Salvataggio dei dati sul telefono (IndexedDB)
 
-import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria } from './rules.js';
+import { CATEGORIE_INIZIALI, REGOLE_INIZIALI, AGGIUNTE, trovaCategoria, nomeEsercente } from './rules.js';
 
 const DB_NOME = 'finanze';
-const DB_VERSIONE = 5;
+const DB_VERSIONE = 6;
 let dbPromise = null;
 
 function apri() {
@@ -40,6 +40,19 @@ function apri() {
             cur.continue();
           };
         }
+      }
+      // Versione 6: commento automatico con il nome dell'esercente sui movimenti già salvati
+      if (e.oldVersion < 6 && db.objectStoreNames.contains('movimenti')) {
+        tx.objectStore('movimenti').openCursor().onsuccess = ev => {
+          const cur = ev.target.result;
+          if (!cur) return;
+          const m = cur.value;
+          if (!m.commento) {
+            const nome = nomeEsercente(m);
+            if (nome) cur.update({ ...m, commento: nome });
+          }
+          cur.continue();
+        };
       }
     };
     req.onsuccess = () => {
@@ -88,7 +101,7 @@ export async function salvaMovimenti(lista) {
     const store = tx.objectStore('movimenti');
     const conteggio = { nuovi: 0, doppioni: 0 };
     for (const m of lista) {
-      const req = store.add({ ...m, categoriaId: trovaCategoria(m, regole), commento: '' });
+      const req = store.add({ ...m, categoriaId: trovaCategoria(m, regole), commento: nomeEsercente(m) });
       req.onsuccess = () => conteggio.nuovi++;
       req.onerror = e => { e.preventDefault(); e.stopPropagation(); conteggio.doppioni++; };
     }
