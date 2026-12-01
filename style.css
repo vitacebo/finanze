@@ -126,3 +126,56 @@ body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 .btn-blu { background: #3b82f6; color: #fff; }
 .btn-grigio { background: #e5e7eb; color: #374151; }
 .btn-rosso { background: #fee2e2; color: #b91c1c; }
+
+/* ---------- Fase 3: menu, filtro, grafico, movimento ---------- */
+.top { justify-content: flex-start; gap: 12px; }
+.btn-menu { background: none; border: none; color: #fff; font-size: 24px; line-height: 1; padding: 4px 6px; }
+
+.menu { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); }
+.menu-box {
+  width: 80%; max-width: 320px; height: 100%; background: #fff;
+  display: flex; flex-direction: column; padding-top: env(safe-area-inset-top);
+}
+.menu-titolo { background: #1f2937; color: #fff; font-size: 20px; font-weight: 700; padding: 18px 16px; }
+.menu-voce {
+  display: block; width: 100%; text-align: left; padding: 16px; border: none; background: none;
+  border-bottom: 1px solid #f3f4f6; font-size: 16px; color: #111827; cursor: pointer;
+}
+.menu-voce:active { background: #f3f4f6; }
+
+.esito .chiudi { color: #9ca3af; font-size: 11px; margin-top: 4px; }
+
+.filtro { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 0; }
+.filtro select, .filtro input {
+  padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 15px; background: #fff; color: #111827;
+}
+.filtro-date { display: flex; align-items: center; gap: 6px; }
+.filtro-date input { flex: 1; min-width: 0; }
+.filtro.nascosto { display: none; }
+
+.mese li[data-mov] { cursor: pointer; }
+.mese li[data-mov]:active { background: #f9fafb; }
+.mese li.sintetico { background: #f0fdfa; }
+.commento { font-size: 12px; color: #4b5563; font-style: italic; margin-top: 3px; }
+
+.mov-info { font-size: 13px; color: #4b5563; line-height: 1.5; margin-top: -6px; }
+.modale-box h2 { word-break: break-word; }
+.modale-box textarea {
+  padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 16px; font-family: inherit; resize: vertical;
+}
+.modale-box label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.modale-box label.check input { width: 20px; height: 20px; flex-shrink: 0; }
+
+.card-grafico { background: #fff; border-radius: 12px; padding: 16px; }
+.torta { display: block; width: 220px; height: 220px; margin: 0 auto 16px; }
+.torta-label { font-size: 11px; fill: #6b7280; }
+.torta-totale { font-size: 16px; font-weight: 700; fill: #111827; }
+.legenda { list-style: none; }
+.legenda > li { border-top: 1px solid #f3f4f6; cursor: pointer; }
+.riga-legenda { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.riga-legenda .nome { flex: 1; }
+.riga-legenda .perc { font-size: 12px; color: #6b7280; width: 46px; text-align: right; }
+.riga-legenda .valore { font-weight: 600; width: 86px; text-align: right; }
+.dettaglio { list-style: none; padding: 0 0 8px 22px; }
+.dettaglio li { display: flex; justify-content: space-between; font-size: 13px; color: #4b5563; padding: 4px 0; }
+.card-grafico .nota { margin-top: 12px; }

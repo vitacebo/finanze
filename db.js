@@ -76,7 +76,7 @@ export async function salvaMovimenti(lista) {
 // Applica le regole ai movimenti che non hanno ancora una categoria
 export async function categorizzaSenzaCategoria() {
   const regole = await tutteRegole();
-  const movs = (await tuttiMovimenti()).filter(m => !m.categoriaId);
+  const movs = (await tuttiMovimenti()).filter(m => !m.categoriaId && !m.manuale);
   let n = 0;
   await inTransazione('movimenti', tx => {
     const store = tx.objectStore('movimenti');
@@ -126,7 +126,26 @@ export async function eliminaCategoria(id) {
   return movs.length;
 }
 
+// Salva un movimento modificato (categoria, commento)
+export async function aggiornaMovimento(m) {
+  await inTransazione('movimenti', tx => { tx.objectStore('movimenti').put(m); });
+}
+
 // ---------- Regole ----------
 
 export const tutteRegole = async () =>
   (await tutti('regole')).sort((a, b) => a.ordine - b.ordine);
+
+// Nuova regola creata dall'utente: ha priorità su quelle esistenti.
+// Applica subito la categoria agli altri movimenti con la stessa descrizione
+// (tranne quelli cambiati a mano). Ritorna quanti movimenti ha aggiornato.
+export async function aggiungiRegolaDescrizione(descrizione, categoria) {
+  const testo = descrizione.toLowerCase();
+  const movs = (await tuttiMovimenti())
+    .filter(m => m.descrizione.toLowerCase() === testo && !m.manuale && m.categoriaId !== categoria);
+  await inTransazione(['regole', 'movimenti'], tx => {
+    tx.objectStore('regole').add({ categoria, testo, inizia: true, ordine: -Date.now() });
+    movs.forEach(m => tx.objectStore('movimenti').put({ ...m, categoriaId: categoria }));
+  });
+  return movs.length;
+}

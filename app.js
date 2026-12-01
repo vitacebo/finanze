@@ -3,8 +3,9 @@
 import * as pdfjs from './lib/pdf.min.mjs';
 import { analizzaEstratto } from './parser.js';
 import {
-  salvaMovimenti, tuttiMovimenti, categorizzaSenzaCategoria,
+  salvaMovimenti, tuttiMovimenti, categorizzaSenzaCategoria, aggiornaMovimento,
   tutteCategorie, salvaCategoria, eliminaCategoria, contaMovimenti,
+  aggiungiRegolaDescrizione,
 } from './db.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = './lib/pdf.worker.min.mjs';
@@ -13,29 +14,57 @@ const euro = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR'
 const MESI = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio',
   'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 const GRUPPI = { entrate: 'Entrate', uscite: 'Uscite', speciali: 'Speciali' };
+const TITOLI = { movimenti: 'Movimenti', grafico: 'Grafico spese', categorie: 'Categorie' };
 
 const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
 let contoAttivo = 'conto';
+let vistaAttiva = 'movimenti';
 
-// ================= Navigazione =================
-document.querySelectorAll('.nav-btn').forEach(btn => {
-  btn.addEventListener('click', () => vaiA(btn.dataset.vista));
-});
+// ================= Navigazione e menu =================
+$$('[data-vista]').forEach(btn => btn.addEventListener('click', () => { chiudiMenu(); vaiA(btn.dataset.vista); }));
 
 function vaiA(vista) {
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
-  document.querySelectorAll('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
-  if (vista === 'movimenti') mostraLista();
-  if (vista === 'categorie') mostraCategorie();
+  vistaAttiva = vista;
+  $$('.nav-btn').forEach(b => b.classList.toggle('attiva', b.dataset.vista === vista));
+  $$('.vista').forEach(v => v.classList.toggle('nascosto', v.id !== 'vista-' + vista));
+  $('#titolo').textContent = TITOLI[vista];
+  $('#filtro').classList.toggle('nascosto', vista === 'categorie');
+  aggiorna();
 }
+
+function aggiorna() {
+  if (vistaAttiva === 'movimenti') mostraLista();
+  if (vistaAttiva === 'grafico') mostraGrafico();
+  if (vistaAttiva === 'categorie') mostraCategorie();
+}
+
+$('#apri-menu').addEventListener('click', () => $('#menu').classList.remove('nascosto'));
+$('#menu').addEventListener('click', e => { if (e.target.id === 'menu') chiudiMenu(); });
+function chiudiMenu() { $('#menu').classList.add('nascosto'); }
+
+$('#nuova-cat-menu').addEventListener('click', () => { chiudiMenu(); vaiA('categorie'); apriModaleCategoria(null); });
+
+$('#riapplica').addEventListener('click', async () => {
+  chiudiMenu();
+  const n = await categorizzaSenzaCategoria();
+  mostraEsito([`🔄 ${n} movimenti categorizzati`]);
+  aggiorna();
+});
+
+function mostraEsito(righe) {
+  const esito = $('#esito');
+  esito.className = 'esito';
+  esito.innerHTML = righe.map(r => `<div>${esc(r)}</div>`).join('') + '<div class="chiudi">Tocca per chiudere</div>';
+}
+$('#esito').addEventListener('click', () => $('#esito').classList.add('nascosto'));
 
 // ================= Import PDF =================
 $('#file').addEventListener('change', async e => {
+  chiudiMenu();
   const files = [...e.target.files];
   if (!files.length) return;
-  const esito = $('#esito');
-  esito.className = 'esito';
-  esito.textContent = 'Lettura in corso…';
+  mostraEsito(['Lettura in corso…']);
 
   const righe = [];
   for (const f of files) {
@@ -50,28 +79,67 @@ $('#file').addEventListener('change', async e => {
       console.error(err);
     }
   }
-  esito.innerHTML = righe.map(r => `<div>${esc(r)}</div>`).join('');
+  mostraEsito(righe);
   e.target.value = '';
   vaiA('movimenti');
 });
 
+// ================= Filtro date =================
+const filtro = { preset: 'tutto', da: '', a: '' };
+try { Object.assign(filtro, JSON.parse(localStorage.getItem('filtro') || '{}')); } catch { /* ignora */ }
+
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function calcolaPreset(preset) {
+  const oggi = new Date();
+  const y = oggi.getFullYear(), m = oggi.getMonth();
+  switch (preset) {
+    case 'mese': return { da: iso(new Date(y, m, 1)), a: iso(oggi) };
+    case 'mese-scorso': return { da: iso(new Date(y, m - 1, 1)), a: iso(new Date(y, m, 0)) };
+    case 'anno': return { da: `${y}-01-01`, a: iso(oggi) };
+    case 'stipendio': {
+      const stip = (await tuttiMovimenti()).filter(x => x.categoriaId === 'stipendio').map(x => x.data).sort();
+      return { da: stip.length ? stip[stip.length - 1] : '', a: iso(oggi) };
+    }
+    case 'tutto': return { da: '', a: '' };
+    default: return { da: filtro.da, a: filtro.a };
+  }
+}
+
+async function applicaFiltro() {
+  if (filtro.preset !== 'personalizzato') Object.assign(filtro, await calcolaPreset(filtro.preset));
+  $('#filtro-preset').value = filtro.preset;
+  $('#filtro-da').value = filtro.da;
+  $('#filtro-a').value = filtro.a;
+  try { localStorage.setItem('filtro', JSON.stringify(filtro)); } catch { /* ignora */ }
+  aggiorna();
+}
+
+$('#filtro-preset').addEventListener('change', e => { filtro.preset = e.target.value; applicaFiltro(); });
+$('#filtro-da').addEventListener('change', e => { filtro.preset = 'personalizzato'; filtro.da = e.target.value; applicaFiltro(); });
+$('#filtro-a').addEventListener('change', e => { filtro.preset = 'personalizzato'; filtro.a = e.target.value; applicaFiltro(); });
+
+const nelPeriodo = m => (!filtro.da || m.data >= filtro.da) && (!filtro.a || m.data <= filtro.a);
+
 // ================= Movimenti =================
-document.querySelectorAll('.tab').forEach(btn => {
+$$('.tab').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(b => b.classList.remove('attiva'));
+    $$('.tab').forEach(b => b.classList.remove('attiva'));
     btn.classList.add('attiva');
     contoAttivo = btn.dataset.conto;
     mostraLista();
   });
 });
 
+const eInteresse = m => m.conto === 'deposito' && m.descrizione.startsWith('Interessi netti');
+
 async function mostraLista() {
   const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
   const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
-  const tutti = movimenti.filter(m => m.conto === contoAttivo);
+  const tutti = movimenti.filter(m => m.conto === contoAttivo && nelPeriodo(m));
   const lista = $('#lista');
   if (!tutti.length) {
-    lista.innerHTML = '<p class="vuoto">Nessun movimento. Importa un estratto conto PDF.</p>';
+    lista.innerHTML = '<p class="vuoto">Nessun movimento in questo periodo.</p>';
     return;
   }
 
@@ -85,14 +153,29 @@ async function mostraLista() {
   }
 
   let html = '';
-  for (const [k, movs] of perMese) {
+  for (const [k, tuttiDelMese] of perMese) {
     const [anno, mese] = k.split('-');
-    const uscite = movs.reduce((s, m) => s + m.uscita, 0);
-    const entrate = movs.reduce((s, m) => s + m.entrata, 0);
+    const nomeMese = `${MESI[+mese - 1]} ${anno}`;
+
+    // Nel deposito gli interessi del mese diventano una sola riga
+    let movs = tuttiDelMese;
+    const interessi = tuttiDelMese.filter(eInteresse);
+    if (interessi.length) {
+      movs = tuttiDelMese.filter(m => !eInteresse(m));
+      const tot = interessi.reduce((s, m) => s + m.entrata - m.uscita, 0);
+      movs.unshift({
+        sintetico: true, descrizione: `Interessi di ${nomeMese}`, data: interessi[0].data,
+        entrata: Math.max(tot, 0), uscita: Math.max(-tot, 0), categoriaId: 'risparmio',
+        commento: `${interessi.length} accrediti giornalieri`,
+      });
+    }
+
+    const uscite = tuttiDelMese.reduce((s, m) => s + m.uscita, 0);
+    const entrate = tuttiDelMese.reduce((s, m) => s + m.entrata, 0);
     html += `
       <section class="mese">
         <header>
-          <h2>${MESI[+mese - 1]} ${anno}</h2>
+          <h2>${nomeMese}</h2>
           <div class="totali">
             <span class="piu">+${euro.format(entrate)}</span>
             <span class="meno">−${euro.format(uscite)}</span>
@@ -105,10 +188,11 @@ async function mostraLista() {
               ? `<span class="chip" style="--c:${c.colore}">${esc(c.nome)}</span>`
               : `<span class="chip vuota">Da categorizzare</span>`;
             return `
-            <li>
+            <li ${m.sintetico ? '' : `data-mov="${esc(m.chiave)}"`} class="${m.sintetico ? 'sintetico' : ''}">
               <div class="sx">
                 <div class="descr">${esc(m.descrizione)}</div>
                 <div class="data">${m.data.split('-').reverse().join('/')} ${chip}</div>
+                ${m.commento ? `<div class="commento">${esc(m.commento)}</div>` : ''}
               </div>
               <div class="importo ${m.entrata ? 'piu' : 'meno'}">
                 ${m.entrata ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita)}
@@ -119,6 +203,156 @@ async function mostraLista() {
       </section>`;
   }
   lista.innerHTML = html;
+
+  $$('[data-mov]').forEach(li => li.addEventListener('click', () =>
+    apriModaleMovimento(movimenti.find(m => m.chiave === li.dataset.mov), categorie)));
+}
+
+// ---------- Modale movimento ----------
+let movInModifica = null;
+
+function opzioniCategorie(categorie, selezionata) {
+  let html = `<option value="">Da categorizzare</option>`;
+  for (const [g, titolo] of Object.entries(GRUPPI)) {
+    html += `<optgroup label="${titolo}">`;
+    for (const p of categorie.filter(c => !c.padre && c.gruppo === g)) {
+      html += `<option value="${p.id}">${esc(p.nome)}</option>`;
+      for (const s of categorie.filter(c => c.padre === p.id)) {
+        html += `<option value="${s.id}">   └ ${esc(s.nome)}</option>`;
+      }
+    }
+    html += '</optgroup>';
+  }
+  return html;
+}
+
+function apriModaleMovimento(m, categorie) {
+  movInModifica = m;
+  $('#mov-descr').textContent = m.descrizione;
+  const importo = m.entrata ? '+' + euro.format(m.entrata) : '−' + euro.format(m.uscita);
+  $('#mov-info').innerHTML = `
+    <div><b>${importo}</b> · ${m.data.split('-').reverse().join('/')} · ${m.conto === 'deposito' ? 'Deposito' : 'Conto'}</div>
+    ${m.controparte ? `<div>${esc(m.controparte)}</div>` : ''}
+    ${m.riferimento ? `<div>Rif: ${esc(m.riferimento)}</div>` : ''}`;
+  $('#mov-categoria').innerHTML = opzioniCategorie(categorie);
+  $('#mov-categoria').value = m.categoriaId || '';
+  $('#mov-regola').checked = false;
+  $('#mov-regola-testo').textContent = `Usa questa categoria per tutti i movimenti "${m.descrizione}"`;
+  $('#mov-commento').value = m.commento || '';
+  $('#modale-mov').classList.remove('nascosto');
+}
+
+function chiudiModaleMovimento() { $('#modale-mov').classList.add('nascosto'); movInModifica = null; }
+$('#mov-annulla').addEventListener('click', chiudiModaleMovimento);
+$('#modale-mov').addEventListener('click', e => { if (e.target.id === 'modale-mov') chiudiModaleMovimento(); });
+
+$('#mov-salva').addEventListener('click', async () => {
+  const m = { ...movInModifica };
+  const nuovaCat = $('#mov-categoria').value || null;
+  if (nuovaCat !== m.categoriaId) { m.categoriaId = nuovaCat; m.manuale = true; }
+  m.commento = $('#mov-commento').value.trim();
+  await aggiornaMovimento(m);
+
+  if ($('#mov-regola').checked && nuovaCat) {
+    const n = await aggiungiRegolaDescrizione(m.descrizione, nuovaCat);
+    mostraEsito([`✅ Regola salvata: aggiornati altri ${n} movimenti "${m.descrizione}"`]);
+  }
+  chiudiModaleMovimento();
+  aggiorna();
+});
+
+// ================= Grafico spese =================
+async function mostraGrafico() {
+  const [movimenti, categorie] = await Promise.all([tuttiMovimenti(), tutteCategorie()]);
+  const catPerId = Object.fromEntries(categorie.map(c => [c.id, c]));
+
+  // Somma per categoria principale (e per sottocategoria)
+  const fette = new Map();
+  for (const m of movimenti) {
+    if (m.conto !== 'conto' || !nelPeriodo(m)) continue;
+    const c = catPerId[m.categoriaId];
+    let idPrinc, idSotto, valore;
+    if (!c) {
+      if (!m.uscita) continue;
+      idPrinc = '_nessuna'; idSotto = null; valore = m.uscita;
+    } else {
+      if (c.gruppo !== 'uscite') continue;
+      idPrinc = c.padre || c.id; idSotto = c.padre ? c.id : null;
+      valore = m.uscita - m.entrata; // i rimborsi riducono la spesa
+    }
+    if (!fette.has(idPrinc)) fette.set(idPrinc, { tot: 0, sotto: new Map() });
+    const f = fette.get(idPrinc);
+    f.tot += valore;
+    f.sotto.set(idSotto, (f.sotto.get(idSotto) || 0) + valore);
+  }
+
+  const voci = [...fette]
+    .map(([id, f]) => ({
+      id, tot: f.tot, sotto: f.sotto,
+      nome: id === '_nessuna' ? 'Da categorizzare' : catPerId[id].nome,
+      colore: id === '_nessuna' ? '#d1d5db' : catPerId[id].colore,
+    }))
+    .filter(v => v.tot > 0.004)
+    .sort((a, b) => b.tot - a.tot);
+  const totale = voci.reduce((s, v) => s + v.tot, 0);
+
+  if (!voci.length) {
+    $('#grafico').innerHTML = '<p class="vuoto">Nessuna spesa in questo periodo.</p>';
+    return;
+  }
+
+  $('#grafico').innerHTML = `
+    <section class="card-grafico">
+      ${torta(voci, totale)}
+      <ul class="legenda">
+        ${voci.map(v => `
+          <li data-voce="${v.id}">
+            <div class="riga-legenda">
+              <span class="pallino" style="background:${v.colore}"></span>
+              <span class="nome">${esc(v.nome)}</span>
+              <span class="perc">${(v.tot / totale * 100).toFixed(1)}%</span>
+              <span class="valore">${euro.format(v.tot)}</span>
+            </div>
+            ${v.sotto.size > 1 || (v.sotto.size === 1 && !v.sotto.has(null)) ? `
+              <ul class="dettaglio nascosto">
+                ${[...v.sotto].sort((a, b) => b[1] - a[1]).map(([sid, val]) => `
+                  <li><span>${esc(sid ? catPerId[sid].nome : 'Senza sottocategoria')}</span>
+                      <span>${euro.format(val)}</span></li>`).join('')}
+              </ul>` : ''}
+          </li>`).join('')}
+      </ul>
+      <p class="nota">Solo le categorie "Uscite" del conto. Tocca una voce per le sottocategorie.</p>
+    </section>`;
+
+  $$('[data-voce]').forEach(li => li.addEventListener('click', () => {
+    const d = li.querySelector('.dettaglio');
+    if (d) d.classList.toggle('nascosto');
+  }));
+}
+
+// Disegna una torta (ciambella) in SVG
+function torta(voci, totale) {
+  const R = 90, r = 55, C = 100;
+  const punto = (ang, raggio) => [C + raggio * Math.sin(ang), C - raggio * Math.cos(ang)];
+  let ang = 0;
+  const pezzi = voci.map(v => {
+    const quota = v.tot / totale;
+    if (quota >= 0.9999) {
+      return `<circle cx="${C}" cy="${C}" r="${(R + r) / 2}" fill="none" stroke="${v.colore}" stroke-width="${R - r}"/>`;
+    }
+    const a0 = ang, a1 = ang + quota * 2 * Math.PI;
+    ang = a1;
+    const grande = a1 - a0 > Math.PI ? 1 : 0;
+    const [x0, y0] = punto(a0, R), [x1, y1] = punto(a1, R);
+    const [x2, y2] = punto(a1, r), [x3, y3] = punto(a0, r);
+    return `<path d="M${x0} ${y0} A${R} ${R} 0 ${grande} 1 ${x1} ${y1} L${x2} ${y2} A${r} ${r} 0 ${grande} 0 ${x3} ${y3}Z" fill="${v.colore}" stroke="#fff" stroke-width="1.5"/>`;
+  }).join('');
+  return `
+    <svg viewBox="0 0 200 200" class="torta">
+      ${pezzi}
+      <text x="100" y="94" text-anchor="middle" class="torta-label">Spese</text>
+      <text x="100" y="114" text-anchor="middle" class="torta-totale">${euro.format(totale)}</text>
+    </svg>`;
 }
 
 // ================= Categorie =================
@@ -144,8 +378,8 @@ async function mostraCategorie() {
   html += `<p class="nota">Da categorizzare: ${senza} movimenti</p>`;
   $('#lista-categorie').innerHTML = html;
 
-  document.querySelectorAll('[data-cat]').forEach(li =>
-    li.addEventListener('click', () => apriModale(categorie.find(c => c.id === li.dataset.cat))));
+  $$('[data-cat]').forEach(li =>
+    li.addEventListener('click', () => apriModaleCategoria(categorie.find(c => c.id === li.dataset.cat))));
 }
 
 function rigaCategoria(c, n, sotto) {
@@ -157,13 +391,13 @@ function rigaCategoria(c, n, sotto) {
     </li>`;
 }
 
-$('#nuova-cat').addEventListener('click', () => apriModale(null));
+$('#nuova-cat').addEventListener('click', () => apriModaleCategoria(null));
 
-// ---------- Modale crea / modifica ----------
-let inModifica = null;
+// ---------- Modale crea / modifica categoria ----------
+let catInModifica = null;
 
-async function apriModale(cat) {
-  inModifica = cat;
+async function apriModaleCategoria(cat) {
+  catInModifica = cat;
   const categorie = await tutteCategorie();
   const haFigli = cat && categorie.some(c => c.padre === cat.id);
 
@@ -171,7 +405,6 @@ async function apriModale(cat) {
   $('#cat-nome').value = cat ? cat.nome : '';
   $('#cat-colore').value = cat ? cat.colore : '#3b82f6';
 
-  // Posizione: principale in un gruppo, oppure sottocategoria di una principale
   let opzioni = Object.entries(GRUPPI)
     .map(([g, t]) => `<option value="g:${g}">Categoria principale – ${t}</option>`).join('');
   if (!haFigli) {
@@ -185,16 +418,11 @@ async function apriModale(cat) {
 
   $('#cat-elimina').classList.toggle('nascosto', !cat);
   $('#modale').classList.remove('nascosto');
-  $('#cat-nome').focus();
 }
 
-function chiudiModale() {
-  $('#modale').classList.add('nascosto');
-  inModifica = null;
-}
-
-$('#cat-annulla').addEventListener('click', chiudiModale);
-$('#modale').addEventListener('click', e => { if (e.target.id === 'modale') chiudiModale(); });
+function chiudiModaleCategoria() { $('#modale').classList.add('nascosto'); catInModifica = null; }
+$('#cat-annulla').addEventListener('click', chiudiModaleCategoria);
+$('#modale').addEventListener('click', e => { if (e.target.id === 'modale') chiudiModaleCategoria(); });
 
 $('#cat-salva').addEventListener('click', async () => {
   const nome = $('#cat-nome').value.trim();
@@ -202,23 +430,22 @@ $('#cat-salva').addEventListener('click', async () => {
 
   const categorie = await tutteCategorie();
   const [tipo, val] = $('#cat-posizione').value.split(':');
-  const cat = inModifica ? { ...inModifica } : {};
+  const cat = catInModifica ? { ...catInModifica } : {};
   cat.nome = nome;
   cat.colore = $('#cat-colore').value;
   if (tipo === 'g') { cat.padre = null; cat.gruppo = val; }
   else { cat.padre = val; cat.gruppo = categorie.find(c => c.id === val).gruppo; }
 
   await salvaCategoria(cat);
-  // Le sottocategorie seguono il gruppo della principale
   for (const s of categorie.filter(c => c.padre === cat.id && c.gruppo !== cat.gruppo)) {
     await salvaCategoria({ ...s, gruppo: cat.gruppo });
   }
-  chiudiModale();
+  chiudiModaleCategoria();
   mostraCategorie();
 });
 
 $('#cat-elimina').addEventListener('click', async () => {
-  const cat = inModifica;
+  const cat = catInModifica;
   const categorie = await tutteCategorie();
   const nSotto = categorie.filter(c => c.padre === cat.id).length;
   const nMov = await contaMovimenti(cat.id);
@@ -229,7 +456,7 @@ $('#cat-elimina').addEventListener('click', async () => {
   if (!confirm(msg)) return;
 
   await eliminaCategoria(cat.id);
-  chiudiModale();
+  chiudiModaleCategoria();
   mostraCategorie();
 });
 
@@ -238,5 +465,5 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-// Avvio: categorizza i movimenti importati prima che esistessero le categorie
-categorizzaSenzaCategoria().then(() => vaiA('movimenti'));
+// Avvio
+categorizzaSenzaCategoria().then(() => { vaiA('movimenti'); applicaFiltro(); });

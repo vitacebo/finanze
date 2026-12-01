@@ -9,14 +9,44 @@
 </head>
 <body>
   <header class="top">
-    <h1>Finanze</h1>
-    <label class="btn">
-      Importa PDF
-      <input type="file" id="file" accept="application/pdf" multiple hidden>
-    </label>
+    <button id="apri-menu" class="btn-menu" aria-label="Menu">☰</button>
+    <h1 id="titolo">Movimenti</h1>
   </header>
 
+  <!-- Menu laterale -->
+  <div id="menu" class="menu nascosto">
+    <nav class="menu-box">
+      <div class="menu-titolo">Finanze</div>
+      <label class="menu-voce">
+        📄 Importa PDF
+        <input type="file" id="file" accept="application/pdf" multiple hidden>
+      </label>
+      <button class="menu-voce" data-vista="movimenti">📋 Movimenti</button>
+      <button class="menu-voce" data-vista="grafico">📊 Grafico spese</button>
+      <button class="menu-voce" data-vista="categorie">🏷️ Categorie</button>
+      <button class="menu-voce" id="nuova-cat-menu">➕ Nuova categoria</button>
+      <button class="menu-voce" id="riapplica">🔄 Categorizza i movimenti senza categoria</button>
+    </nav>
+  </div>
+
   <div id="esito" class="esito nascosto"></div>
+
+  <!-- Filtro date (Movimenti e Grafico) -->
+  <div id="filtro" class="filtro">
+    <select id="filtro-preset">
+      <option value="tutto">Tutto</option>
+      <option value="stipendio">Dall'ultimo stipendio</option>
+      <option value="mese">Questo mese</option>
+      <option value="mese-scorso">Mese scorso</option>
+      <option value="anno">Quest'anno</option>
+      <option value="personalizzato">Personalizzato</option>
+    </select>
+    <div class="filtro-date">
+      <input type="date" id="filtro-da" aria-label="Dal">
+      <span>→</span>
+      <input type="date" id="filtro-a" aria-label="Al">
+    </div>
+  </div>
 
   <!-- Vista Movimenti -->
   <div id="vista-movimenti" class="vista">
@@ -25,6 +55,11 @@
       <button class="tab" data-conto="deposito">Deposito</button>
     </nav>
     <main id="lista"></main>
+  </div>
+
+  <!-- Vista Grafico -->
+  <div id="vista-grafico" class="vista nascosto">
+    <main id="grafico"></main>
   </div>
 
   <!-- Vista Categorie -->
@@ -38,6 +73,7 @@
   <!-- Barra in basso -->
   <nav class="nav-basso">
     <button class="nav-btn attiva" data-vista="movimenti">Movimenti</button>
+    <button class="nav-btn" data-vista="grafico">Grafico</button>
     <button class="nav-btn" data-vista="categorie">Categorie</button>
   </nav>
 
@@ -59,6 +95,29 @@
         <span class="spazio"></span>
         <button id="cat-annulla" class="btn-grigio">Annulla</button>
         <button id="cat-salva" class="btn-blu">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale movimento -->
+  <div id="modale-mov" class="modale nascosto">
+    <div class="modale-box">
+      <h2 id="mov-descr"></h2>
+      <div id="mov-info" class="mov-info"></div>
+      <label>Categoria
+        <select id="mov-categoria"></select>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="mov-regola">
+        <span id="mov-regola-testo">Usa sempre questa categoria</span>
+      </label>
+      <label>Commento
+        <textarea id="mov-commento" rows="3" maxlength="300" placeholder="Scrivi una nota…"></textarea>
+      </label>
+      <div class="modale-azioni">
+        <span class="spazio"></span>
+        <button id="mov-annulla" class="btn-grigio">Annulla</button>
+        <button id="mov-salva" class="btn-blu">Salva</button>
       </div>
     </div>
   </div>
